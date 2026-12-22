@@ -1,3 +1,4 @@
+import { pauseSync } from './sync';
 import { cards } from './cards';
 import { keys, options, Options, StageSettings, switches, views } from './options';
 import { Ledger, Part, part, Result, schedule, time } from './talk';
@@ -44,8 +45,8 @@ export default class StageMode extends Plugin {
       }
       const local = this.app.metadataCache.getFileCache(file)?.frontmatter?.stage;
       const config = options({...prefs, ...(local && typeof local === 'object' ? local : {})});
-      // Storage is always an explicit user choice, never enabled by a note.
-      const session = { ...(saved?.state.prefs ?? config), history: prefs.history };
+      // Notes cannot opt into history or change another plugin’s lifecycle.
+      const session = { ...(saved?.state.prefs ?? config), history: prefs.history, pauseSync: prefs.pauseSync };
       this.stage = new Stage(this.app, file, view.editor.getValue(),
         view.containerEl.ownerDocument, saved?.state, session, state => {
           if (state) {
@@ -54,7 +55,11 @@ export default class StageMode extends Plugin {
           }
           this.close();
         });
-      this.stage.load();
+      try { this.stage.load(); }
+      catch (error) {
+        this.close();
+        throw error;
+      }
     };
     this.addCommand({ id: 'open', name: 'Stage Mode öffnen', callback: open });
     this.addRibbonIcon('presentation', 'Stage Mode öffnen', open);
@@ -189,6 +194,7 @@ class Stage extends Component {
     this.tools();
     this.lock(this.prefs.lock);
     this.inputs();
+    if (this.prefs.pauseSync) pauseSync(this.app, this);
     void this.render();
   }
 
@@ -227,7 +233,7 @@ class Stage extends Component {
     const details = this.menu.createEl('details');
     details.createEl('summary', {text:'Optionen für diese Sitzung'});
     for (const key of keys) {
-      if (['lock','history','practice','awake'].includes(key)) continue;
+      if (['lock','history','practice','awake','pauseSync'].includes(key)) continue;
       const item = button(details, switches[key][0], () => {
         this.prefs[key] = !this.prefs[key];
         item.setAttribute('aria-pressed', String(this.prefs[key]));
@@ -412,7 +418,7 @@ class Stage extends Component {
         if (b.heading === 1) parent = '';
         if (b.heading === 2) parent = b.el.textContent || '';
       }
-      const excerpt = page.map(b => b.el.textContent).join(' ').trim().replace(/\s+/g, ' ');
+      const excerpt = page.map(b => this.excerpt(b)).join(' ').trim().replace(/\s+/g, ' ');
       const entry = button(this.drawer, '', () => { this.go(i); this.panel(); });
       entry.createSpan({ text: String(i + 1) });
       const p = this.prefs.outline && (timed || this.rehearsing || this.mode === 'hybrid' || this.mode === 'h2') ?
@@ -441,6 +447,13 @@ class Stage extends Component {
     el.style.visibility = '';
   }
 
+  private excerpt(block: Block) {
+    const el = block.el;
+    const title = el.querySelector('.sm-bible .callout-title-inner');
+    return title?.textContent?.trim() || el.textContent?.trim() ||
+      el.querySelector('img')?.getAttribute('alt') || '';
+  }
+
   private go(i: number, scroll = 0) {
     if (!this.groups || !this.pages[i] || !this.content) return;
     for (const b of this.pages[this.index] ?? []) b.el.classList.add('sm-off');
@@ -454,7 +467,7 @@ class Stage extends Component {
     this.tick(elapsed);
     const jump = this.drawer.querySelector<HTMLButtonElement>('.sm-jump');
     if (jump) jump.disabled = !this.parts.some(p => p.page > i);
-    this.preview.textContent = this.prefs.preview ? this.pages[i+1]?.[0]?.el.textContent?.trim().split('\n')[0] || '' : '';
+    this.preview.textContent = this.prefs.preview && this.pages[i+1]?.[0] ? this.excerpt(this.pages[i+1][0]).split('\n')[0] : '';
     this.counter.textContent = (i + 1) + ' / ' + this.pages.length;
     this.progress.style.setProperty('--sm-complete', (100 * (i + 1) / this.pages.length) + '%');
     this.updateScroll();
@@ -520,6 +533,13 @@ class Stage extends Component {
       this.register(() => viewport.removeEventListener('resize', reflow));
     }
     this.registerDomEvent(this.frame, 'load', reflow, true);
+    // Obsidian and Scripture cards may fill embeds after MarkdownRenderer resolves.
+    const embeds = new MutationObserver(records => {
+      if (this.groups && records.some(r => r.target.parentElement?.closest('.internal-embed') ||
+          (r.target.nodeType === 1 && (r.target as Element).matches('.internal-embed')))) reflow();
+    });
+    embeds.observe(this.frame, {childList:true, subtree:true, characterData:true});
+    this.register(() => embeds.disconnect());
     this.doc.fonts.addEventListener('loadingdone', reflow);
     this.register(() => this.doc.fonts.removeEventListener('loadingdone', reflow));
     this.registerDomEvent(this.frame, 'scroll', e => {

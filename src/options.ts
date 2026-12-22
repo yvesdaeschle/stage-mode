@@ -11,6 +11,7 @@ export const switches = {
   smart: ['Zusammenhängende Karten', 'Kurze Listen und Regiehinweise beim Blättern zusammenhalten.'],
   preview: ['Nächste Zeile', 'Am unteren Rand den Anfang der nächsten Seite zeigen.'],
   practice: ['Probenmodus anbieten', 'Eine Probe über das Aa-Menü starten und auswerten.'],
+  pauseSync: ['Sync Engine pausieren', 'Nur bei Leerlauf für die Dauer des Vortrags entladen und anschließend neu laden. Laufende Abgleiche bleiben aktiv.'],
   history: ['Proben lokal speichern', 'Bis zu drei Auswertungen je Notiz auf diesem Gerät speichern.'],
   progress: ['Fortschrittsbalken', 'Zeigt den Seitenfortschritt am unteren Rand.'],
   clock: ['Uhr anzeigen', 'Stoppuhr oder Countdown im Kopfbereich anzeigen.'],
@@ -24,7 +25,7 @@ export const switches = {
 };
 export type Options = Record<keyof typeof switches, boolean> & { view: View; warning: number };
 export const defaults: Options = { plan:true, outline:true, bible:true, cues:true, smart:true,
-  warning:120, awake:true, appearance:true, autoBible:false, progress:true, clock:true, highlight:true, links:true, reset:true, exit:true, preview:false, practice:true, history:false, lock:false, view:'Manuskript' };
+  pauseSync:false, warning:120, awake:true, appearance:true, autoBible:false, progress:true, clock:true, highlight:true, links:true, reset:true, exit:true, preview:false, practice:true, history:false, lock:false, view:'Manuskript' };
 
 export const keys = Object.keys(switches) as (keyof typeof switches)[];
 export function options(saved: Partial<Options> | null) {

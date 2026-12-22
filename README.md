@@ -72,7 +72,25 @@ Welche Zusage haben wir gerade gelesen?
 
 **Bibeltexte** verwendet standardmäßig nur bewusst gesetzte `[!bibel]`-Callouts (B2). Die zusätzliche automatische Erkennung findet ausgeschriebene deutsche Buchnamen mit Kapitel und Vers in normalem Text, etwa `Psalm 37:10, 11` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt. Für B1 nur die automatische Erkennung einschalten, für B3 beide. Es werden keine Bibeltexte heruntergeladen.
 
-**Regiehinweise** erkennen `[Pause]`, `[Bild 1]`, `[Video]`, `[Frage]`, `[Warten]`, `[Betonen]` und `[Blickkontakt]`. Sie lösen keine Wiedergabe aus. Automatische Umbrüche halten kurze Listen und alleinstehende Hinweise möglichst beim folgenden Inhalt. Die optionale Vorschau zeigt den Anfang der nächsten Seite.
+### Bibelverse aus dem Vault einbetten
+
+Hat die Notiz `Psalm 77` für jeden Vers eine eigene Überschrift, kannst du die Verse einzeln einbetten. So funktionieren sie auch mit Obsidians eigener Einbettung.
+
+```markdown
+> [!bibel] Psalm 77:11, 12
+> ![[Psalm 77#11]]
+> ![[Psalm 77#12]]
+```
+
+Stage Mode zeigt das Buchsymbol und die Bibelstelle über dem Text. Bei Karten aus Bible Study Companion entfallen im Bibel-Callout die wiederholten Kopfzeilen und Links. Mit diesem Plugin kannst du auch Bereiche wie `![[Psalm 77#11-12]]` verwenden. Die Gestaltung benötigt keine fremden CSS-Snippets. Bilder und Einbettungen bleiben in allen drei Ansichten sichtbar.
+
+### Sync Engine pausieren
+
+Unter **Einstellungen → Stage Mode → Sync Engine pausieren** kannst du den Abgleich während des Vortrags aussetzen. Die Option ist standardmäßig aus und nur in den Plugin-Einstellungen verfügbar. Sie gilt ausschließlich für das Community-Plugin `sync-engine`. Ein laufender Abgleich darf fertig werden. Stage Mode prüft alle zwei Sekunden auf Leerlauf, entlädt das Plugin für diese Sitzung und lädt es beim Beenden wieder, sofern es weiterhin aktiviert ist. Dabei können dessen Startregeln für den Abgleich greifen. Die Integration nutzt interne Schnittstellen von Obsidian und Sync Engine. Bei unbekanntem Status bleibt Sync Engine aktiv.
+
+### Regie und Zeitplan
+
+**Regiehinweise** erkennen `[Pause]`, `[Bild 1]`, `[Bild links]`, `[Bild rechts]`, `[Danke für das Bild]`, `[Umblättern]`, `[Interview]`, `[Loben]`, `[Video]`, `[Frage]`, `[Warten]`, `[Betonen]` und `[Blickkontakt]`. Sie lösen keine Wiedergabe aus. Automatische Umbrüche halten kurze Listen und alleinstehende Hinweise möglichst beim folgenden Inhalt. Die optionale Vorschau zeigt den Anfang der nächsten Seite.
 
 **Zeitplanung** liest Minuten in Klammern am Ende von `##`-Überschriften. Bei Zeitangaben oder während einer Probe beginnt jeder Hauptpunkt auf einer eigenen Seite, auch in Auto und --- . Der erste Abschnitt umfasst auch die Einleitung davor. Die große Uhr gilt für den gesamten Vortrag. Die zweite Zeile zeigt die Zeit bis zum geplanten Abschnittsende. „Start +00:34“ bedeutet 34 Sekunden später begonnen, „Start −00:34“ entsprechend früher. Nach Überschreiten des Endpunkts erscheint ein Plus. Die Gliederung nennt die Budgets und bietet den Sprung zum nächsten Hauptpunkt. Blättern setzt die Gesamtzeit nie zurück.
 
@@ -154,7 +172,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.3.1.zip`. Es enthält den vollständigen Plugin-Ordner. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.4.0.zip`. Es enthält den vollständigen Plugin-Ordner. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 

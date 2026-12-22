@@ -1,8 +1,9 @@
+import { setIcon } from 'obsidian';
 import type { Options } from './options';
 import { button } from './preferences';
 
 const heading = 'h1,h2,h3,h4,h5,h6';
-const cue = /\[\s*(Pause|Bild(?:\s+\d+)?|Video|Frage|Warten|Betonen|Blickkontakt)\s*\]/gi;
+const cue = /\[\s*(Pause|Bild(?:\s+(?:\d+|links|rechts))?|Danke für das Bild|Interview|Loben|Umblättern|Video|Frage|Warten|Betonen|Blickkontakt)\s*\]/gi;
 
 const books = 'Mose|Josua|Richter|Ruth|Samuel|Könige|Chronika|Esra|Nehemia|Esther|Hiob|Psalm(?:en)?|Sprüche|Prediger|Hohes Lied|Jesaja|Jeremia|Klagelieder|Hesekiel|Daniel|Hosea|Joel|Amos|Obadja|Jona|Micha|Nahum|Habakuk|Zephanja|Haggai|Sacharja|Maleachi|Matthäus|Markus|Lukas|Johannes|Apostelgeschichte|Römer|Korinther|Galater|Epheser|Philipper|Kolosser|Thessalonicher|Timotheus|Titus|Philemon|Hebräer|Jakobus|Petrus|Judas|Offenbarung';
 const bible = new RegExp(String.raw`\b(?:Lies\s+)?(?:[123]\.\s*)?(?:${books})\s+\d+:\d+(?:\s*[-–,]\s*\d+)*`, 'gi');
@@ -36,13 +37,17 @@ function decorate(node: HTMLElement, pattern: RegExp) {
 export function cards(group: HTMLElement, prefs: Options, layout: () => void) {
   if (prefs.cues) decorate(group, cue);
   if (prefs.autoBible) decorate(group, bible);
-  if (prefs.bible) group.querySelectorAll('.callout[data-callout="bibel"]').forEach(el => el.classList.add('sm-bible'));
+  if (prefs.bible) group.querySelectorAll('.callout[data-callout="bibel"]').forEach(el => {
+    el.classList.add('sm-bible');
+    const icon = el.querySelector<HTMLElement>(':scope > .callout-title > .callout-icon');
+    if (icon) setIcon(icon, 'book-open');
+  });
   if (prefs.view === 'Manuskript') return;
   let hidden: HTMLElement[] = [];
   for (const node of Array.from(group.children) as HTMLElement[]) {
     const list = node.matches('ul,ol') || node.querySelector(':scope > ul,:scope > ol');
     const marked = Array.from(node.querySelectorAll('strong,mark'));
-    if (node.matches(heading) || node.querySelector(heading + ',.sm-cue,.sm-bible,.sm-read,.sm-verse') ||
+    if (node.querySelector('.internal-embed,img') || node.matches(heading) || node.querySelector(heading + ',.sm-cue,.sm-bible,.sm-read,.sm-verse') ||
       node.matches('.sm-bible') || (prefs.view === 'Disposition' && (list || marked.length))) {
       hidden = [];
       continue;

@@ -594,3 +594,58 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .stage-mode-content .sm-cue {white-space:normal;}
 .stage-mode-overlay .sm-bible :is(.callout-content,.callout-title-inner) {min-width:0;}
 .stage-mode-overlay .sm-menu .sm-actions button:disabled {opacity:.55;}
+
+.callout[data-callout="bibel"] { --callout-icon: lucide-book-open; }
+.stage-mode-overlay .sm-bible .callout-title {
+  display:flex;
+  align-items:baseline;
+  gap:.45em;
+}
+.stage-mode-overlay .sm-bible .callout-icon svg {
+  display:block;
+  width:1.05em;
+  height:1.05em;
+  transform:translateY(.15em);
+}
+.stage-mode-overlay .sm-bible .callout-content {overflow:visible;}
+.stage-mode-overlay .sm-bible .internal-embed,
+.stage-mode-overlay .sm-bible .markdown-embed-content,
+.stage-mode-overlay .sm-bible .markdown-preview-view {
+  display:block;
+  max-height:none;
+  overflow:visible;
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  font:inherit;
+  color:inherit;
+}
+.stage-mode-overlay .sm-bible .internal-embed + br,
+.stage-mode-overlay .sm-bible .markdown-embed-title,
+.stage-mode-overlay .sm-bible .markdown-embed-link,
+.stage-mode-overlay .sm-bible .jw-scripture-embed:not(.is-missing) :is(.jw-embed-meta,.jw-embed-footer) {
+  display:none;
+}
+.stage-mode-overlay .sm-bible .jw-scripture-embed:not(.is-missing),
+.stage-mode-overlay .sm-bible .jw-embed-body {
+  margin:0;
+  padding:0;
+  border:0;
+  font:inherit;
+  color:var(--sm-ink);
+  background:transparent;
+}
+.stage-mode-overlay .sm-bible .jw-embed-vnum {
+  display:inline;
+  position:static;
+  font: bold .72em/1 sans-serif;
+  vertical-align:super;
+  color:var(--sm-blue);
+  margin-right:.35em;
+}
+.stage-mode-overlay .stage-mode-content img {
+  max-width:100%;
+  height:auto;
+  object-fit:contain;
+}

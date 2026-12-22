@@ -34,11 +34,11 @@ function setup() {
     addRibbonIcon(){}
   }
   window.require = () => ({Component,Plugin,PluginSettingTab:class{},Notice:class{},
-    Scope:class{register(){}},setIcon:(el,id)=>el.innerHTML='<svg viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
+    Scope:class{register(){}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
     MarkdownRenderer:{render:(_,__,el)=>{el.innerHTML=`
       <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
       <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
-      <div class="callout" data-callout="bibel"><div class="callout-title">Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p></div></div>
+      <div class="callout" data-callout="bibel"><div class="callout-title"><span class="callout-icon"></span>Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p><span class="internal-embed"></span></div></div>
       <p>[Pause]</p><p>Lies Psalm 37:10, 11</p><p><a href="#link">Link</a></p>
       <h2>Ein zweiter sehr langer Hauptgedanke (3 Min.)</h2><p>Schluss</p>`}}});
   window.module={exports:{}};
@@ -64,7 +64,15 @@ for(const engine of [webkit,chromium]) {
     const click = selector => page.locator(selector).first().evaluate(b=>b.click());
     const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
     const menu = () => click('header button');
-    assert.equal(await page.locator('.sm-bible').count(),1);
+    assert.equal(await page.locator('.sm-bible .lucide-book-open').count(),1);
+    await page.evaluate(()=>{
+      const s=plugin.stage;
+      const before=s.pages;
+      window.didReflow=()=>before!==s.pages;
+      s.content.querySelector('.internal-embed').innerHTML='<div class="jw-scripture-embed"><div class="jw-embed-body"><span class="jw-embed-vnum">10</span>Ein Vers.</div></div>';
+    });
+    await page.waitForFunction(()=>didReflow());
+    assert.equal(await page.locator('.jw-embed-body').evaluate(el=>getComputedStyle(el).fontSize===getComputedStyle(plugin.stage.content).fontSize),true);
     assert.equal(await page.locator('.sm-read').count(),0);
     assert.equal(await page.locator('.sm-cue').count(),1);
     assert.equal(await page.locator('.sm-clock').textContent(),'05:00');
@@ -175,6 +183,30 @@ for(const engine of [webkit,chromium]) {
     await page.getByText('Wirklich beenden?',{exact:true}).tap();
     assert.equal(await page.locator('.stage-mode-overlay').count(),0);
     assert.deepEqual(errors,[]);
+    await page.evaluate(async()=>{
+      const calls=[], id='sync-engine';
+      let idle=true;
+      const engine={context:{isIdle:()=>idle}};
+      const manager=plugin.app.plugins={
+        plugins:{[id]:engine}, enabledPlugins:new Set([id]),
+        async disablePlugin(k){calls.push('pause');delete this.plugins[k]},
+        async enablePlugin(k){calls.push('resume');this.plugins[k]=engine}
+      };
+      const turn=()=>new Promise(r=>setTimeout(r,5));
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{stage:{pauseSync:true}}});
+      openStage();await turn();plugin.close();await turn();
+      if(calls.length)throw Error('Note controlled sync');
+      plugin.settings.prefs.pauseSync=true;
+      idle=false;openStage();await turn();
+      if(calls.length)throw Error('Interrupted busy sync');
+      idle=true;await new Promise(r=>setTimeout(r,2150));
+      if(manager.plugins[id])throw Error('Still running');
+      plugin.close();openStage();await turn();
+      window.dispatchEvent(new Event('pagehide'));await turn();
+      if(calls.join()!=='pause,resume,pause,resume'||!manager.plugins[id])throw Error(calls);
+      openStage();await turn();manager.enabledPlugins.clear();plugin.close();await turn();
+      if(manager.plugins[id])throw Error('User disabled plugin restarted');
+    });
     console.log(engine.name(),'layout, cards, lock, rehearsal and history passed');
   } finally {await browser.close()}
 }
