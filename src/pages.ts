@@ -1,0 +1,146 @@
+export const modes = { hybrid: 'Hybrid', h2: 'H2', auto: 'Auto', hr: '---' };
+export type Mode = keyof typeof modes;
+
+export function sections(markdown: string, mode: Mode) {
+  const body = markdown.replace(/^\uFEFF?---\r?\n(?:[\s\S]*?\r?\n)??---(?:\r?\n|$)/, '');
+  const lines = body.split(/\r?\n/);
+  const chunks = [''];
+  const refs = [new Set<string>()];
+  const definitions = new Map<string, { chunk: number, text: string }>();
+  let chunk = 0, fence = '', comment = false;
+  function split() {
+    chunks.push('');
+    refs.push(new Set());
+    chunk++;
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = '';
+    } else if (!comment && marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1];
+    } else if (!comment && mode === 'hr' && /^ {0,3}---[ \t]*$/.test(line)) {
+      split();
+      continue;
+    } else if (comment || !/^(?:    | {0,3}\t)/.test(line)) {
+      const def = !comment && /^ {0,3}\[\^([^\]]+)\]:/.exec(line);
+      if (def) {
+        let end = i + 1;
+        while (end < lines.length && /^(?:    |\t)/.test(lines[end])) end++;
+        definitions.set(def[1], { chunk, text: lines.slice(i, end).join('\n') });
+      }
+      let from = 0;
+      const tokens = /\\.|`+|%%|<!-- page -->|\[\^([^\]]+)\]/g;
+      for (let match; (match = tokens.exec(line));) {
+        const token = match[0];
+        if (token === '%%') comment = !comment;
+        else if (comment) continue;
+        else if (token.startsWith('`')) {
+          // A code span ends at a run of exactly the same length.
+          const runs = /`+/g;
+          runs.lastIndex = tokens.lastIndex;
+          for (let end; (end = runs.exec(line));) {
+            if (end[0] === token) { tokens.lastIndex = runs.lastIndex; break; }
+          }
+        } else if (token === '<!-- page -->') {
+          chunks[chunk] += line.slice(from, match.index);
+          split();
+          from = tokens.lastIndex;
+        } else if (match[1]) refs[chunk].add(match[1]);
+      }
+      chunks[chunk] += line.slice(from) + '\n';
+      continue;
+    }
+    chunks[chunk] += line + '\n';
+  }
+  return chunks.map((text, i) => {
+    for (const id of refs[i]) {
+      const def = definitions.get(id);
+      if (def && def.chunk !== i) text += '\n' + def.text + '\n';
+    }
+    return text;
+  }).filter(chunk => chunk.trim());
+}
+
+export interface Block {
+  el: HTMLElement;
+  key: string;
+  heading: number;
+  start: boolean;
+  top: number;
+  height: number;
+  keep?: boolean;
+  list?: Element | null;
+}
+
+export function blocks(group: Element): HTMLElement[] {
+  return Array.from(group.children as HTMLCollectionOf<HTMLElement>).flatMap(el => {
+    const list = el.matches('ul,ol') ? el :
+      el.querySelector<HTMLElement>(':scope > :is(ul,ol):only-child');
+    if (!list) return [el];
+    const items = Array.from(list.querySelectorAll<HTMLLIElement>(':scope > li'));
+    if (!items.length) return [el];
+    el.classList.add('sm-list');
+    for (const item of items) item.classList.add('sm-item');
+    if (list.tagName === 'OL') {
+      const ol = list as HTMLOListElement;
+      let value = ol.reversed && !ol.hasAttribute('start') ? items.length : ol.start;
+      for (const item of items) {
+        if (item.hasAttribute('value')) value = item.value;
+        item.value = value;
+        value += ol.reversed ? -1 : 1;
+      }
+    }
+    return items;
+  });
+}
+
+export function measure(groups: HTMLElement[][], smart = false): Block[] {
+  const counts = new Map<string, number>();
+  return groups.flatMap(group => group.filter(el => el.getClientRects().length).map((el, i) => {
+    const title = el.matches('h1,h2,h3,h4,h5,h6') ? el :
+      el.querySelector(':scope > :is(h1,h2,h3,h4,h5,h6)');
+    const text = el.textContent?.trim() ?? '';
+    const occurrence = (counts.get(text) ?? 0) + 1;
+    counts.set(text, occurrence);
+    return {
+      el, key: occurrence + ':' + text, heading: title ? Number(title.tagName[1]) : 0,
+      keep: smart && (!!el.querySelector('.sm-cue,.sm-read') && el.textContent?.trim() === el.querySelector('.sm-cue,.sm-read')?.textContent ||
+        el.matches('.sm-details[aria-expanded="true"]')),
+      list: smart ? el.closest('.sm-list') : null,
+      start: i === 0, top: el.getBoundingClientRect().top, height: el.offsetHeight
+    };
+  }));
+}
+
+export function paginate(blocks: Block[], mode: Mode, limit: number, splitParts = false) {
+  const pages: Block[][] = [];
+  let page: Block[] = [];
+  const flush = () => {
+    if (page.length) pages.push(page);
+    page = [];
+  };
+  const automatic = mode === 'auto' || mode === 'hybrid';
+  for (const block of blocks) {
+    const section = block.heading === 2 && (splitParts || mode === 'h2' || mode === 'hybrid');
+    if (block.start || (section && !(page.length === 1 && page[0].heading === 1))) flush();
+    if (automatic && page.length && block.top + block.height - page[0].top > limit) {
+      // Keep trailing headings with their content, even on a scrolling page.
+      let cut = page.length;
+      while (cut) {
+        const prev = page[cut - 1];
+        const together = prev.keep || (block.list && block.list === prev.list);
+        if (!prev.heading && !(together && block.top + block.height - prev.top <= limit)) break;
+        cut--;
+      }
+      const carry = page.splice(cut);
+      flush();
+      page = carry;
+    }
+    page.push(block);
+    if (automatic && !block.heading && block.height > limit) flush();
+  }
+  flush();
+  return pages.length ? pages : [[]];
+}

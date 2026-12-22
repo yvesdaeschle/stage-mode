@@ -1,0 +1,180 @@
+import { chromium, webkit } from 'playwright';
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+const {outputFiles} = await build({entryPoints:['src/main.ts'],format:'cjs',bundle:true,external:['obsidian'],write:false});
+function setup() {
+  const proto = HTMLElement.prototype;
+  proto.createEl = function(name,opts={}) {
+    const node = document.createElement(name);
+    node.className = typeof opts === 'string' ? opts : opts.cls || '';
+    node.textContent = opts.text || '';
+    this.append(node);
+    return node;
+  };
+  proto.createSpan = function(opts){return this.createEl('span',opts)};
+  proto.createDiv = function(opts){return this.createEl('div',opts)};
+  proto.empty = function(){this.replaceChildren()};
+  proto.addClass = function(c){this.classList.add(c)};
+  class Component {
+    cleanup=[];
+    load(){this.onload?.()}
+    unload(){this.cleanup.forEach(f=>f())}
+    register(f){this.cleanup.push(f)}
+    registerDomEvent(el,event,f,opts){el.addEventListener(event,f,opts);this.register(()=>el.removeEventListener(event,f,opts))}
+    addChild(c){this.register(()=>c.unload());return c}
+    removeChild(c){c.unload()}
+  }
+  class Plugin extends Component {
+    app = {metadataCache:{getFileCache:()=>({})},vault:{getName:()=>'UI'},
+      workspace:{getActiveViewOfType:()=>({file:{path:'Talk.md'},containerEl:document.body,editor:{getValue:()=>'Test'}})},
+      keymap:{pushScope(){},popScope(){}}};
+    loadData(){return {history:true,preview:true}}
+    addCommand(c){window.openStage=c.callback}
+    addSettingTab(tab){this.settings=tab}
+    addRibbonIcon(){}
+  }
+  window.require = () => ({Component,Plugin,PluginSettingTab:class{},Notice:class{},
+    Scope:class{register(){}},setIcon:(el,id)=>el.innerHTML='<svg viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
+    MarkdownRenderer:{render:(_,__,el)=>{el.innerHTML=`
+      <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
+      <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
+      <div class="callout" data-callout="bibel"><div class="callout-title">Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p></div></div>
+      <p>[Pause]</p><p>Lies Psalm 37:10, 11</p><p><a href="#link">Link</a></p>
+      <h2>Ein zweiter sehr langer Hauptgedanke (3 Min.)</h2><p>Schluss</p>`}}});
+  window.module={exports:{}};
+}
+const sizes = [[320,568],[360,780],[375,667],[375,812],[393,852],[402,874],[414,896],[428,926],[390,844],[430,932],[440,956],[507,768],[600,900],[678,1024],[744,1133],[768,1024],[810,1080],[820,1180],[834,1112],[834,1194],[834,1210],[1024,1366],[1032,1376],[1280,720],[1440,900],[1920,1080]];
+for(const engine of [webkit,chromium]) {
+  const browser=await engine.launch(engine===chromium && process.env.CHANNEL ? {channel:process.env.CHANNEL}: {});
+  try {
+    const page=await browser.newPage({hasTouch:true});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(String(e)));
+    await page.route('https://stage.test/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><style>*{box-sizing:border-box}button{display:inline-flex;align-items:center;justify-content:center}svg{width:18px;height:18px}h2{font-size:1.35em}body{margin:0}</style>'}));
+    await page.goto('https://stage.test/');
+    await page.addStyleTag({path:'styles.css'});
+    await page.evaluate(setup);
+    await page.addScriptTag({content:outputFiles[0].text});
+    await page.evaluate(async()=>{window.plugin=new module.exports.default();await plugin.onload();openStage()});
+    const check = async () => {
+      await page.waitForFunction(()=>window.plugin.stage.groups,undefined,{timeout:3500});
+      assert.deepEqual(errors,[]);
+    };
+    await check();
+    const click = selector => page.locator(selector).first().evaluate(b=>b.click());
+    const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
+    const menu = () => click('header button');
+    assert.equal(await page.locator('.sm-bible').count(),1);
+    assert.equal(await page.locator('.sm-read').count(),0);
+    assert.equal(await page.locator('.sm-cue').count(),1);
+    assert.equal(await page.locator('.sm-clock').textContent(),'05:00');
+    page.setDefaultTimeout(4000);
+    await page.locator('header button').first().tap();
+    await page.getByText('Gelb',{exact:true}).tap();
+    assert.equal(await page.locator('.stage-mode-overlay').getAttribute('data-paper'),'Gelb');
+    for (const [w,h] of sizes.flatMap(([w,h])=>w>1100?[[w,h]]:[[w,h],[h,w]])) {
+      await page.setViewportSize({width:w,height:h});
+      await page.evaluate(()=>{
+        const r=plugin.stage.root;
+        r.style.setProperty('--sm-top',innerWidth<500?'44px':'0px');
+        r.style.setProperty('--sm-bottom',innerHeight<950?'34px':'0px');
+        for(const side of ['left','right']) r.style.setProperty('--sm-'+side,innerHeight<500?'44px':'0px');
+        plugin.stage.layout();
+      });
+      const problems=await page.evaluate(()=>{
+        const bad=[];
+        for(const el of document.querySelectorAll('header,.sm-frame,.sm-menu,.sm-menu button,.sm-status,.stage-mode-content,.sm-zen,.sm-report')) {
+          if (!el.offsetWidth) continue;
+          const box=el.getBoundingClientRect();
+          if(el.scrollWidth>el.clientWidth+2 || (!el.closest('.sm-menu button') && (box.left<-.5||box.right>innerWidth+.5||box.bottom>innerHeight+.5))) bad.push([el.className,el.scrollWidth,el.clientWidth,box.bottom]);
+        }
+        const s=plugin.stage;
+        s.panel(s.drawer);
+        if(s.drawer.scrollWidth>s.drawer.clientWidth+1 || s.drawer.getBoundingClientRect().bottom>innerHeight+1)bad.push('drawer');
+        s.panel();
+        s.zen.hidden=false;
+        if(s.zen.scrollWidth>s.zen.clientWidth+1)bad.push('zen');
+        s.panel(s.menu);
+        return bad;
+      });
+      assert.deepEqual(problems,[],w+'x'+h+' '+JSON.stringify(problems));
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>{plugin.stage.layout()});
+    if(process.env.SHOTS)await page.screenshot({path:'/tmp/menu-'+engine.name()+'.png'});
+    await page.locator('.sm-menu summary').tap();
+    await page.getByText('Bibelstellen automatisch erkennen',{exact:true}).tap(); await check();
+    assert.equal(await page.locator('.sm-read').count(),1);
+    await label('Disposition'); await check();
+    assert.ok(await page.locator('.sm-folded').count());
+    await label('Kurzfassung'); await check();
+    await menu();await click('.sm-details');
+    assert.equal(await page.locator('.sm-details').first().getAttribute('aria-expanded'),'true');
+    await menu();await label('Manuskript');await check();
+    await label('Sperren');
+    await click('.stage-mode-content a');
+    assert.equal(await page.evaluate(()=>location.hash),'');
+    assert.equal(await page.evaluate(()=>plugin.stage.locked),true);
+    await page.locator('.sm-clock').tap();
+    assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
+    await page.locator('.sm-clock').tap();
+    await page.evaluate(()=>{plugin.stage.requestExit();plugin.stage.requestExit()});
+    assert.equal(await page.locator('.stage-mode-overlay').count(),1);
+    await page.evaluate(()=>localStorage.setItem('stage-mode-probes:'+JSON.stringify(['UI','Talk.md']),
+      JSON.stringify([{date:0,total:1,rows:[null]}])));
+    await menu();await menu();await label('Probe starten');
+    if(process.env.SHOTS)await page.screenshot({path:'/tmp/talk-'+engine.name()+'.png'});
+    await page.locator('header button:last-child').tap();
+    await page.locator('.sm-jump').tap();
+    assert.equal(await page.evaluate(()=>plugin.stage.ledger.index),1);
+    await menu();await label('Probe beenden');
+    assert.equal(await page.locator('.sm-report tbody tr').count(),3);
+    for(const [width,height] of [[320,568],[568,320],[820,1180],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await page.locator('.sm-report').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.offsetHeight<=innerHeight));
+    }
+    if(process.env.SHOTS)await page.screenshot({path:'/tmp/report-'+engine.name()+'.png'});
+    await label('Schließen');
+    for(let i=0;i<3;i++){await menu();await label('Probe starten');await menu();await label('Probe beenden');await label('Schließen')}
+    await menu();await label('Verlauf');
+    assert.equal(await page.locator('.sm-report table').count(),3);
+    await label('Verlauf löschen');await label('Wirklich löschen?');
+    await menu();await label('Probe starten');
+    await page.evaluate(()=>{plugin.saveData=()=>{};plugin.settings.prefs.history=false;plugin.settings.save()});
+    await menu();await label('Probe beenden');await label('Schließen');
+    assert.equal(await page.locator('.sm-history,.sm-report table').count(),0);
+    assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('stage-mode-probes:'))),false);
+    await page.evaluate(()=>{plugin.close();plugin.app.metadataCache.getFileCache=()=>({frontmatter:{duration:0,stage:{clock:false,plan:false,progress:false,practice:false,bible:false,cues:false,view:'Disposition'}}});openStage()});
+    await check();
+    assert.equal(await page.locator('.sm-clock').isVisible(),false);
+    assert.equal(await page.locator('.sm-progress').isVisible(),false);
+    assert.equal(await page.locator('.sm-status').isVisible(),false);
+    assert.equal(await page.locator('.sm-bible,.sm-cue').count(),0);
+    assert.equal(await page.getByText('Probe starten',{exact:true}).count(),0);
+    assert.equal(await page.evaluate(()=>plugin.stage.prefs.view),'Disposition');
+    await page.evaluate(()=>{
+      window.dispatchEvent(new Event('pagehide'));
+      if (plugin.stage) throw Error('Stage after window close');
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2'}});
+      openStage();
+    });
+    await check();
+    await page.evaluate(()=>{
+      const s=plugin.stage;
+      const group=s.content.firstElementChild;
+      group.innerHTML=Array.from({length:60},(_,i)=>'<p>Absatz '+i+'</p>').join('');
+      s.groups=[Array.from(group.children)];
+      s.layout();
+      s.content.scrollTop=group.children[34].offsetTop-group.children[0].offsetTop+5;
+      s.mode='hybrid';
+      s.layout();
+    });
+    assert.ok(await page.getByText('Absatz 34',{exact:true}).isVisible());
+    await page.locator('header button:last-child').tap();
+    await page.locator('.sm-exit').tap();
+    await page.getByText('Wirklich beenden?',{exact:true}).tap();
+    assert.equal(await page.locator('.stage-mode-overlay').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log(engine.name(),'layout, cards, lock, rehearsal and history passed');
+  } finally {await browser.close()}
+}

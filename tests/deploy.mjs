@@ -1,0 +1,80 @@
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, symlinkSync, cpSync, rmSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawn, spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
+const root = mkdtempSync(join(tmpdir(),'stage-deploy-'));
+const path = (...args) => join(root,...args);
+const run = (...args) => spawnSync(process.execPath,['deploy.mjs',...args],{cwd:root,encoding:'utf8'});
+let watcher;
+try {
+  for (const f of ['deploy.mjs','esbuild.config.mjs','src','styles.css','tsconfig.json','tests','manifest.json'])
+    cpSync(f,path(f),{recursive:true});
+  symlinkSync(join(process.cwd(),'node_modules'),path('node_modules'),'junction');
+  const vaults = {First:path('First'),Second:path('Second')};
+  for (const dir of Object.values(vaults)) mkdirSync(join(dir,'.obsidian/plugins'),{recursive:true});
+  const config = {vault:'First', vaults, reload:false};
+  const save = () => writeFileSync(path('deploy.local.json'),JSON.stringify(config));
+  save();
+  const css = name => path(name,'.obsidian/plugins/stage-mode/styles.css');
+  const read = name => readFileSync(css(name),'utf8');
+  assert.equal(run('update').status,0);
+  const old = read('First');
+  writeFileSync(path('styles.css'),'/* next */');
+  assert.equal(run('deploy','--vault','Second').status,0);
+  assert.equal(read('First'),old);
+  assert.equal(read('Second'),'/* next */');
+  assert.equal(run('update').status,0);
+  assert.equal(read('First'),read('Second'));
+  assert.equal(run('update').status,0);
+  assert.notEqual(run('rollback','--file').status,0);
+  assert.notEqual(run('update','--valt','Second').status,0);
+  assert.equal(run('rollback').status,0);
+  assert.equal(read('First'),old);
+  assert.equal(readdirSync(path('releases')).length,1);
+  writeFileSync(path('tests/pages.mjs'),'throw Error("broken")');
+  assert.notEqual(run('update').status,0);
+  assert.equal(read('First'),old);
+  if (process.platform !== 'win32') {
+    config.cli = path('fake-cli');
+    Object.assign(config,{reload:true,check:false,test:false});
+    save();
+    writeFileSync(config.cli,`#!/bin/sh
+if [ "$2" = eval ]; then
+  if test -f busy; then active=true; else active=false; fi
+  printf '=> ["%s",%s,".obsidian"]' "$(pwd -P)/First" "$active"
+elif test -f fail; then echo 'failed'; else echo 'Reloaded: stage-mode'; fi
+`,{mode:0o755});
+    writeFileSync(path('fail'),'1');
+    assert.notEqual(run('update').status,0);
+    assert.equal(read('First'),old);
+    const dir=path('First','.obsidian/plugins/stage-mode');
+    rmSync(dir,{recursive:true});
+    mkdirSync(dir);
+    writeFileSync(join(dir,'data.json'),'{}');
+    assert.notEqual(run('update').status,0);
+    assert.deepEqual(readdirSync(dir),['data.json']);
+    writeFileSync(css('First'),old);
+    assert.notEqual(run('update').status,0);
+    assert.equal(read('First'),old);
+    rmSync(path('fail'));
+    cpSync(path('Second','.obsidian/plugins/stage-mode'),dir,{recursive:true});
+    writeFileSync(css('First'),old);
+    writeFileSync(path('busy'),'1');
+    assert.notEqual(run('update').status,0);
+    watcher = spawn(process.execPath,['deploy.mjs','dev'],{cwd:root});
+    await sleep(1100);
+    assert.equal(read('First'),old);
+    rmSync(path('busy'));
+    for (let i=0;i<60 && read('First')===old;i++) await sleep(100);
+    assert.equal(read('First'),'/* next */');
+    writeFileSync(path('styles.css'),'/* watch */');
+    for (let i=0;i<40 && read('First')!=='/* watch */';i++) await sleep(100);
+    assert.equal(read('First'),'/* watch */');
+  }
+  console.log('Deployment tests passed');
+} finally {
+  watcher?.kill();
+  rmSync(root,{recursive:true,force:true});
+}
