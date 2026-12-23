@@ -5,7 +5,8 @@ export type View = typeof views[number];
 export const switches = {
   plan: ['Abschnittszeiten', 'Zeitangaben wie (5 Min.) in ##-Überschriften auswerten.'],
   outline: ['Zeitplan in der Gliederung', 'Abschnittsdauer und direkten Sprung zum nächsten Hauptpunkt anzeigen.'],
-  bible: ['Buchsymbol für [!bibel]', 'Zeigt ein Buchsymbol und vereinfacht eingebettete Bibelverse. Alle Callouts bleiben sichtbar.'],
+  bibleZoom: ['Bibelstellen durch Tippen vergrößern', 'Auf den Titel tippen, um die Leseansicht zu öffnen.'],
+  biblePreview: ['Nächste Lesestelle ankündigen', 'Die erste Lesestelle der nächsten Seite am unteren Rand anzeigen.'],
   autoBible: ['Bibelstellen automatisch erkennen', 'Deutsche Buchnamen mit Kapitel und Vers markieren, „Lies …“ besonders betonen.'],
   cues: ['Regiehinweise', 'Einträge wie [Pause], [Bild 1] und [Warten] hervorheben.'],
   smart: ['Zusammenhängende Karten', 'Kurze Listen und Regiehinweise beim Blättern zusammenhalten.'],
@@ -24,7 +25,7 @@ export const switches = {
   lock: ['Gesperrt starten', 'Links, Einstellungen, Zurücksetzen und Beenden bis zum Entsperren schützen.']
 };
 export type Options = Record<keyof typeof switches, boolean> & { view: View; warning: number };
-export const defaults: Options = { plan:true, outline:true, bible:true, cues:true, smart:true,
+export const defaults: Options = { plan:true, outline:true, bibleZoom:true, biblePreview:true, cues:true, smart:true,
   pauseSync:false, warning:120, awake:true, appearance:true, autoBible:false, progress:true, clock:true, highlight:true, links:true, reset:true, exit:true, preview:false, practice:true, history:false, lock:false, view:'Manuskript' };
 
 export const keys = Object.keys(switches) as (keyof typeof switches)[];
@@ -71,7 +72,7 @@ export class StageSettings extends PluginSettingTab {
       });
     });
     heading('Bibel und Regie');
-    toggles('bible', 'autoBible', 'cues');
+    toggles('autoBible', 'bibleZoom', 'biblePreview', 'cues');
     heading('Probe');
     toggles('practice', 'history');
     heading('Sperre');

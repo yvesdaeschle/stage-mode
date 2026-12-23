@@ -677,3 +677,33 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   --callout-blend-mode: normal;
   mix-blend-mode: normal;
 }
+
+.stage-mode-overlay .stage-mode-content .callout.sm-reading { --sm-accent:var(--sm-green); }
+.stage-mode-overlay .sm-read-prefix > .callout-title .callout-title-inner::before { content:"LIES · "; }
+.stage-mode-overlay .sm-bible .jw-embed-vnum { color:var(--sm-accent); }
+.stage-mode-overlay .sm-bible .internal-embed + .internal-embed,
+.stage-mode-overlay .sm-bible .internal-embed + br + .internal-embed { margin-top:.4em; }
+.stage-mode-overlay .sm-zoom { cursor:zoom-in; }
+.stage-mode-overlay .sm-expand { margin-left:auto; font-size:1em; color:var(--sm-accent); }
+.stage-mode-overlay .stage-mode-content[hidden],
+.stage-mode-overlay .sm-collapsed > .callout-content,
+.stage-mode-overlay.sm-reading-mode :is(.sm-preview,.sm-status,.sm-progress,.sm-expand),
+.stage-mode-overlay.sm-reading-mode .sm-frame::after,
+.stage-mode-overlay.sm-reading-mode .sm-frame > button { display:none; }
+.stage-mode-overlay .stage-mode-content.sm-reader {
+  --font-text-size:calc(var(--sm-size) * 1.25);
+  font-size:var(--font-text-size);
+  cursor:zoom-out;
+  outline:none;
+}
+.stage-mode-overlay .sm-reader .sm-bible > .callout-content,
+.stage-mode-overlay .stage-mode-content .sm-reading > .callout-content,
+.stage-mode-overlay .sm-bible:has(> .callout-title .sm-expand):not(.sm-collapsed) > .callout-content {
+  display:block !important;
+}
+.stage-mode-overlay .sm-reader .sm-zoom { cursor:zoom-out; }
+.stage-mode-overlay .sm-verse-row { display:flex; gap:.4em; margin-top:.4em; }
+.stage-mode-overlay .sm-verse-text { min-width:0; flex:1; }
+.stage-mode-overlay .sm-verse-text > p:first-child { margin-top:0; }
+.stage-mode-overlay .sm-vnum { color:var(--sm-accent); font:bold .75em/1.8 sans-serif; }
+.stage-mode-overlay .sm-verses + br { display:none; }

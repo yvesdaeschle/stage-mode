@@ -41,7 +41,8 @@ duration: 5
 stage:
   view: Disposition
   preview: true
-  bible: true
+  bibleZoom: true
+  biblePreview: true
   autoBible: false
 ---
 
@@ -70,19 +71,27 @@ Welche Zusage haben wir gerade gelesen?
 **Was nehmen wir mit?**
 ```
 
-Alle Callout-Typen bleiben in allen drei Ansichten sichtbar. **Buchsymbol für [!bibel]** ergänzt das Symbol und vereinfacht die Darstellung eingebetteter Bibelverse. Die zusätzliche automatische Erkennung findet ausgeschriebene deutsche Buchnamen mit Kapitel und Vers in normalem Text, etwa `Psalm 37:10, 11` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt. Beide Schalter lassen sich unabhängig voneinander verwenden. Es werden keine Bibeltexte heruntergeladen.
+Alle Callout-Typen bleiben in allen drei Ansichten sichtbar. Die optionale automatische Erkennung markiert ausgeschriebene deutsche Bibelstellen im Fließtext, etwa `Psalm 37:10, 11` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt.
 
-### Bibelverse aus dem Vault einbetten
-
-Hat die Notiz `Psalm 77` für jeden Vers eine eigene Überschrift, kannst du die Verse einzeln einbetten. So funktionieren sie auch mit Obsidians eigener Einbettung.
+### Bibelstellen im Vortrag
 
 ```markdown
-> [!bibel] Psalm 77:11, 12
-> ![[Psalm 77#11]]
-> ![[Psalm 77#12]]
+> [!bibel]
+> ![[Psalm 77#11-12, 14]]
+
+> [!lesen]
+> ![[1. Mose 49#33-50:2]]
 ```
 
-Stage Mode zeigt das Buchsymbol und die Bibelstelle über dem Text. Bei Karten aus Bible Study Companion entfallen im Bibel-Callout die wiederholten Kopfzeilen und Links. Mit diesem Plugin kannst du auch Bereiche wie `![[Psalm 77#11-12]]` verwenden. Die Gestaltung benötigt keine fremden CSS-Snippets. Bilder und Einbettungen bleiben in allen drei Ansichten sichtbar.
+- **[!bibel]** zeigt eine blaue Karte mit Buchsymbol. In der Disposition öffnet **+** den eingeklappten Text.
+- **[!lesen]** zeigt eine grüne Karte mit offenem Buch und „LIES“. Sie bleibt auch in der Disposition geöffnet. Vorhandene Titel wie `[!bibel] Lies Jesaja 41:10` gelten ebenfalls als Lesestellen.
+- Ohne eigenen Titel übernimmt Stage Mode die Stellen aus den Einbettungen. Ein eigener Titel hat Vorrang.
+- Tippe auf die Titelzeile für größere Schrift und eine sichtbare Uhr. Tippe erneut in die Leseansicht oder drücke Esc, um zur bisherigen Position zurückzukehren. Horizontales Wischen wechselt die Seite.
+- Am unteren Rand erscheint die erste Lesestelle der nächsten Seite. Sie hat Vorrang vor „Nächste Zeile“. Beide Vorschauen lassen sich unabhängig schalten.
+
+Stage Mode liest lokale Kapitelnotizen mit nummerierten Überschriften wie `###### 11`. Einzelverse, mehrere Einbettungen, Listen, Bereiche und Kapitelwechsel funktionieren ohne zusätzliches Plugin. Verwende den Dateinamen des Kapitels, bei Bedarf mit Ordnerpfad. Auch Kurzformen wie `![[1Mo 49:33-50:2]]` werden erkannt. Für Kapitelwechsel müssen die Kapitel im selben Ordner gleich benannt sein.
+
+Stage Mode lädt keine Bibeltexte herunter. Karten aus Bible Study Companion werden ohne doppelte Kopfzeilen und Links angezeigt. Für die helle und dunkle Darstellung sind keine CSS-Snippets nötig. Die frühere Option `bible` entfällt, die Kartengestaltung ist immer aktiv.
 
 ### Sync Engine pausieren
 
@@ -108,7 +117,8 @@ Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben
 | `plan`, `outline` | Zeitplanung und erweiterte Gliederung |
 | `clock`, `progress`, `preview` | Uhr, Fortschritt, nächste Zeile |
 | `warning` | Vorwarnzeit in Sekunden, 0 schaltet sie ab |
-| `bible`, `autoBible`, `cues`, `highlight` | Bibel-Buchsymbol, automatische Erkennung, Regie, farbige Kernaussagen |
+| `bibleZoom`, `biblePreview` | Leseansicht und Ankündigung der nächsten Lesestelle (beide standardmäßig an) |
+| `autoBible`, `cues`, `highlight` | Automatische Erkennung im Fließtext, Regie, farbige Kernaussagen |
 | `smart`, `practice`, `awake` | Umbrüche, Probenfunktion, Bildschirm wach halten |
 | `lock` | Gesperrt starten |
 | `appearance`, `links`, `reset`, `exit` | Schutz der jeweiligen Funktion bei aktiver Sperre |
@@ -172,7 +182,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.4.5.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.5.0.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 

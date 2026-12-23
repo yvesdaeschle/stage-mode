@@ -1,3 +1,4 @@
+import { scriptureLoader } from './scripture';
 import { pauseSync } from './sync';
 import { cards } from './cards';
 import { keys, options, Options, StageSettings, switches, views } from './options';
@@ -171,6 +172,7 @@ class Stage extends Component {
       exitLabel.textContent = 'Beenden';
     };
     this.requestExit = () => {
+      if (this.closeReader) return this.closeReader();
       if (this.locked && this.prefs.exit) {
         new Notice(this.prefs.appearance ? 'Zuerst oben links entsperren.' : 'Zuerst im Aa-Menü entsperren.');
         return;
@@ -300,7 +302,7 @@ class Stage extends Component {
         if (['appearance','links','reset','exit'].includes(key)) return;
         if (key === 'progress') { this.progress.hidden = !this.prefs.progress; return; }
         if (key === 'clock') { this.clock.hidden = !this.prefs.clock && !this.rehearsing; return; }
-        if (['bible','autoBible','cues'].includes(key)) void this.render();
+        if (['bibleZoom','autoBible','cues'].includes(key)) void this.render();
         else this.layout();
       });
       item.setAttribute('aria-pressed', String(this.prefs[key]));
@@ -416,11 +418,14 @@ class Stage extends Component {
     el.style.visibility = 'hidden';
     owner.register(() => el.remove());
     try {
+      const loadScripture = scriptureLoader(this.app, this.file.path, owner);
       for (const chunk of sections(this.source, this.mode)) {
         const group = el.createDiv('sm-section');
         await MarkdownRenderer.render(this.app, chunk, group, this.file.path, owner);
         if (this.rendering !== owner) return;
         cards(group, this.prefs, () => this.layout());
+        await loadScripture(group);
+        if (this.rendering !== owner) return;
       }
       const images = Array.from(el.querySelectorAll('img'), img => {
         img.loading = 'eager';
@@ -445,7 +450,45 @@ class Stage extends Component {
     }
   }
 
+  private closeReader?: () => void;
+  private pendingLayout = false;
+
+  private readCard(card: HTMLElement) {
+    const content = this.content;
+    if (!content || this.closeReader) return;
+    this.cancelExit();
+    this.zen.hidden = true;
+    const scroll = content.scrollTop;
+    const marker = this.doc.createComment('Bibelstelle');
+    card.replaceWith(marker);
+    content.hidden = true;
+    const reader = this.frame.createDiv('stage-mode-content markdown-rendered markdown-preview-view sm-reader');
+    reader.append(card);
+    this.root.classList.add('sm-reading-mode');
+    this.clock.hidden = false;
+    reader.tabIndex = -1;
+    reader.focus({preventScroll:true});
+    this.closeReader = () => {
+      this.closeReader = undefined;
+      marker.replaceWith(card);
+      reader.remove();
+      this.root.classList.remove('sm-reading-mode');
+      this.clock.hidden = !this.prefs.clock && !this.rehearsing;
+      content.hidden = false;
+      content.scrollTop = scroll;
+      this.root.focus({preventScroll:true});
+      if (this.pendingLayout) {
+        this.pendingLayout = false;
+        this.layout();
+      }
+    };
+  }
+
   private layout() {
+    if (this.closeReader) {
+      this.pendingLayout = true;
+      return;
+    }
     if (!this.content || !this.groups) return;
     const marked = this.marked;
     const saved = this.resume ?? this.snapshot(this.watch.read());
@@ -466,7 +509,7 @@ class Stage extends Component {
     this.status.hidden = !(timed || this.rehearsing);
     this.progress.hidden = !this.prefs.progress;
     this.clock.hidden = !this.prefs.clock && !this.rehearsing;
-    this.preview.hidden = !this.prefs.preview;
+    this.preview.hidden = !this.prefs.preview && !(this.prefs.biblePreview && el.querySelector('.sm-reading'));
     this.pages = paginate(measure(this.groups, this.prefs.smart), this.mode, el.clientHeight, timed || this.rehearsing);
     this.plan();
     const all = this.pages.flat();
@@ -522,7 +565,7 @@ class Stage extends Component {
 
   private excerpt(block: Block) {
     const el = block.el;
-    const title = el.querySelector('.sm-bible .callout-title-inner');
+    const title = el.matches('.sm-bible') ? el.querySelector('.callout-title-inner') : el.querySelector('.sm-bible .callout-title-inner');
     return title?.textContent?.trim() || el.textContent?.trim() ||
       el.querySelector('img')?.getAttribute('alt') || '';
   }
@@ -546,7 +589,12 @@ class Stage extends Component {
     this.ledger.move(section, elapsed);
     this.tick(elapsed);
     if (this.jump) this.jump.disabled = section + 1 >= this.parts.length;
-    this.preview.textContent = this.prefs.preview && this.pages[i+1]?.[0] ? this.excerpt(this.pages[i+1][0]).split('\n')[0] : '';
+    const next = this.pages[i + 1];
+    const reading = this.prefs.biblePreview && next?.map(({el}) =>
+      el.matches('.sm-reading') ? el : el.querySelector('.sm-reading')).find(Boolean);
+    const label = reading && (reading.querySelector('.callout-title-inner') ?? reading.querySelector('.callout-title'))?.textContent?.trim();
+    this.preview.textContent = label ? 'Als Nächstes · 📖 ' + (/^lies\s/i.test(label) ? label : 'Lies ' + label)
+      : this.prefs.preview && next?.[0] ? this.excerpt(next[0]).split('\n')[0] : '';
     this.counter.textContent = (i + 1) + ' / ' + this.pages.length;
     this.progress.style.setProperty('--sm-complete', (100 * (i + 1) / this.pages.length) + '%');
     this.updateScroll();
@@ -565,6 +613,11 @@ class Stage extends Component {
   }
 
   private step(direction: number) {
+    if (this.closeReader) {
+      this.closeReader();
+      this.go(this.index + direction);
+      return;
+    }
     const el = this.content;
     if (!el || !this.groups) return;
     const remaining = direction > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop;
@@ -581,6 +634,7 @@ class Stage extends Component {
   }
 
   private panel(target?: HTMLElement) {
+    this.closeReader?.();
     if (this.active === this.summary) this.summary.empty();
     this.active = target === this.active ? undefined : target;
     this.summary.hidden = this.active !== this.summary;
@@ -631,6 +685,15 @@ class Stage extends Component {
     scope.register(null, null, e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.view && e.view !== this.win)) return;
       if (this.active === this.summary && e.key !== 'Escape') return;
+      if (this.closeReader && ['Home','End'].includes(e.key)) this.closeReader();
+      if (e.key === 'Enter' && this.closeReader && !this.doc.activeElement?.closest('a,button')) {
+        this.closeReader();
+        return false;
+      }
+      if (e.key === 'Enter' && this.doc.activeElement?.matches('.sm-zoom')) {
+        this.readCard(this.doc.activeElement.closest<HTMLElement>('.sm-bible')!);
+        return false;
+      }
       switch (e.key) {
         case 'Escape':
           if (e.repeat) return false;
@@ -701,6 +764,16 @@ class Stage extends Component {
       e.preventDefault();
       e.stopImmediatePropagation();
     }, true);
+    this.registerDomEvent(this.frame, 'click', e => {
+      const node = e.target as Element;
+      if (node.closest('a,button,input,video,audio,.internal-link')) return;
+      const title = node.closest('.sm-zoom');
+      if (!this.closeReader && !title) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (this.closeReader) this.closeReader();
+      else this.readCard(title!.closest<HTMLElement>('.sm-bible')!);
+    }, true);
     this.registerDomEvent(this.win, 'pointercancel', () => start = undefined);
     this.registerDomEvent(this.win, 'pointerup', e => {
       const first = start;
@@ -710,7 +783,7 @@ class Stage extends Component {
       if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         swiped = true;
         this.step(dx < 0 ? 1 : -1);
-      } else if (!(first.target as Element).closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
+      } else if (!this.closeReader && !(first.target as Element).closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
         const rect = this.frame.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width;
         if (x <= .2 || x >= .8) return this.step(x <= .2 ? -1 : 1);

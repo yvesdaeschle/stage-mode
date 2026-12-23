@@ -1,3 +1,4 @@
+import { reference } from './scripture';
 import { setIcon } from 'obsidian';
 import type { Options } from './options';
 import { button } from './preferences';
@@ -37,10 +38,40 @@ function decorate(node: HTMLElement, pattern: RegExp) {
 export function cards(group: HTMLElement, prefs: Options, layout: () => void) {
   if (prefs.cues) decorate(group, cue);
   if (prefs.autoBible) decorate(group, bible);
-  if (prefs.bible) group.querySelectorAll('.callout[data-callout="bibel"]').forEach(el => {
+  group.querySelectorAll<HTMLElement>('.callout:is([data-callout="bibel"],[data-callout="lesen"])').forEach(el => {
+    const title = el.querySelector<HTMLElement>(':scope > .callout-title');
+    if (!title) return;
+    const inner = title.querySelector<HTMLElement>('.callout-title-inner');
+    const type = el.dataset.callout!;
+    if (inner && (!inner.textContent?.trim() || inner.textContent.trim().toLowerCase() === type)) {
+      const ref = reference(el);
+      if (ref) inner.textContent = ref;
+    }
+    const label = (inner ?? title).textContent?.trim() ?? '';
+    const reading = type === 'lesen' || /^lies\s/i.test(label);
     el.classList.add('sm-bible');
-    const icon = el.querySelector<HTMLElement>(':scope > .callout-title > .callout-icon');
-    if (icon) setIcon(icon, 'book-open');
+    el.classList.toggle('sm-reading', reading);
+    if (reading && !/^lies\s/i.test(label)) el.classList.add('sm-read-prefix');
+    const icon = title.querySelector<HTMLElement>('.callout-icon');
+    if (icon) setIcon(icon, reading ? 'book-open' : 'book');
+    if (prefs.view === 'Disposition' && !reading) {
+      const fold = button(title, '+', () => {
+        const folded = el.classList.toggle('sm-collapsed');
+        fold.textContent = folded ? '+' : '−';
+        fold.setAttribute('aria-expanded', String(!folded));
+        layout();
+      });
+      fold.addEventListener('click', event => event.stopPropagation());
+      fold.classList.add('sm-expand');
+      fold.ariaLabel = 'Bibeltext ein- oder ausklappen';
+      fold.setAttribute('aria-expanded', 'false');
+      el.classList.add('sm-collapsed');
+    }
+    if (prefs.bibleZoom) {
+      title.classList.add('sm-zoom');
+      title.tabIndex = 0;
+      title.title = 'Leseansicht öffnen';
+    }
   });
   if (prefs.view === 'Manuskript') return;
   let hidden: HTMLElement[] = [];

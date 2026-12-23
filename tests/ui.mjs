@@ -42,7 +42,7 @@ function setup() {
   }
   window.require = () => ({Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{},Notice:class{},
     Scope:class{register(){}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
-    MarkdownRenderer:{render:(_,__,el)=>{el.innerHTML=window.fixture || `
+    MarkdownRenderer:{render:(_,__,el)=>{if(el.matches('.sm-verse-text')) {el.createEl('p',{text:__});return} el.innerHTML=window.fixture || `
       <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
       <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
       <div class="callout" data-callout="bibel"><div class="callout-title"><span class="callout-icon"></span>Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p><span class="internal-embed"></span></div></div>
@@ -200,7 +200,8 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-clock').isVisible(),false);
     assert.equal(await page.locator('.sm-progress').isVisible(),false);
     assert.equal(await page.locator('.sm-status').isVisible(),false);
-    assert.equal(await page.locator('.sm-bible,.sm-cue').count(),0);
+    assert.equal(await page.locator('.sm-cue').count(),0);
+    assert.equal(await page.locator('.sm-reading').count(),1);
     assert.equal(await page.getByText('Probe starten',{exact:true}).count(),0);
     assert.equal(await page.evaluate(()=>plugin.stage.prefs.view),'Disposition');
     await page.evaluate(()=>{
@@ -331,6 +332,39 @@ for(const engine of [webkit,chromium]) {
       assert.equal(await page.evaluate(()=>plugin.stage.index),index);
       assert.equal(await page.evaluate(()=>location.hash),'');
     }
+    await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      const files = {
+        'Psalm 77':'###### 11\nElf\n###### 12\nZwölf\n###### 13\nDreizehn\n###### 14\nVierzehn',
+        '1. Mose 49':'###### 33\nEnde',
+        '1. Mose 50':'###### 1\nAnfang\n###### 2\nWeiter'
+      };
+      plugin.app.metadataCache.getFirstLinkpathDest=path=>files[path] && {path};
+      plugin.app.vault.cachedRead=async file=>files[file.path];
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{view:'Disposition',preview:false,clock:false}}});
+      const card=(type,src,title=type)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><span class="internal-embed" src="${src}"></span></div></div>`;
+      window.fixture='<h2>A</h2>'+card('bibel','Psalm 77#11-12, 14')+'<h2>B</h2>'+card('lesen','1Mo 49:33-50:2')+card('bibel','Psalm 77#11','Eigener Titel');
+      openStage();
+    });
+    await check();
+    assert.deepEqual(await page.locator('.sm-zoom .callout-title-inner').allTextContents(),['Psalm 77:11–12, 14','1. Mose 49:33–50:2','Eigener Titel']);
+    assert.equal(await page.locator('.sm-preview').innerText(),'Als Nächstes · 📖 Lies 1. Mose 49:33–50:2');
+    assert.equal(await page.locator('.sm-verse-row:visible').count(),0);
+    await page.locator('.sm-expand').first().click();
+    assert.deepEqual(await page.locator('.sm-verse-text:visible').allTextContents(),['Elf','Zwölf','Vierzehn']);
+    await page.locator('.sm-zoom').first().click();
+    assert.ok(await page.locator('.sm-reader').isVisible());
+    assert.ok(await page.locator('.sm-clock').isVisible());
+    await page.locator('.sm-reader').click();
+    assert.equal(await page.locator('.sm-reader').count(),0);
+    assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
+    await page.locator('.sm-zoom').first().click();
+    await page.locator('.sm-reader .callout-title').evaluate(el=>{
+      for(const [type,x] of [['pointerdown',180],['pointerup',50]])
+        el.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:1,clientX:x}));
+    });
+    assert.deepEqual(await page.locator('.sm-verse-text:visible').allTextContents(),['Ende','Anfang','Weiter']);
+    assert.equal(await page.locator('.sm-preview').textContent(),'');
     await page.evaluate(()=>plugin.close());
     console.log(engine.name(),'layout, cards, lock, rehearsal and history passed');
   } finally {await browser.close()}
