@@ -7,7 +7,7 @@ const fonts = {
   Theme: 'var(--font-text)'
 };
 const spacing = { Kompakt: 1.4, Normal: 1.6, Luftig: 1.85 };
-const themes = { Papier: '#FAF8F3', Gelb: '#FFE58A', Hell: '#FFFFFF', Dunkel: '#17181B' };
+const themes = { Papier: '#FAF8F3', Gelb: '#ffffcc', Hell: '#FFFFFF', Dunkel: '#17181B' };
 const key = 'stage-mode-device-prefs';
 type Prefs = {
   size: number;

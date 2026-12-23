@@ -39,7 +39,7 @@
   outline: none;
 }
 .stage-mode-overlay[data-paper="Gelb"] {
-  --sm-bg: #FFE58A;
+  --sm-bg: #ffffcc;
   --sm-ink: #302614;
   --sm-muted: #705520;
   --sm-surface: #F4CE63;
