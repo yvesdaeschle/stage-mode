@@ -25,13 +25,11 @@ Wenn der Text unten ausblendet, geht die Seite noch weiter. **Weiter** scrollt z
 
 Wenn du eine Schaltfläche mit der Tabulatortaste ausgewählt hast, aktiviert die Leertaste diese Schaltfläche. Zum Blättern kannst du weiterhin die Pfeiltasten verwenden.
 
-## Ansichten, Zeitplan und Proben
+## Manuskript und Optionen
 
-Unter **Einstellungen → Stage Mode** wählst du die Startansicht und die Funktionen für diesen Vault. **Aa → Optionen für diese Sitzung** enthält die Schnellschalter. Die Auswahl der Schrift, des Farbschemas, des Abstands und des Seitenumbruchs bleibt wie bisher auf dem Gerät gespeichert.
+Unter **Einstellungen → Stage Mode** wählst du die Funktionen für diesen Vault. **Aa → Optionen für diese Sitzung** enthält die Schnellschalter. Die Auswahl der Schrift, des Farbschemas, des Abstands und des Seitenumbruchs bleibt wie bisher auf dem Gerät gespeichert.
 
-- **Manuskript** zeigt die komplette Notiz.
-- **Disposition** lässt Überschriften, Aufzählungen, betonte Absätze, aktive Bibel- und Regiehinweise sichtbar. Tippe auf **Details +**, um die übrigen Absätze wieder einzublenden.
-- **Kurzfassung** verdichtet die übrigen Absätze auf fett oder mit `==…==` markierte Schlüsselwörter. Mit **+** und **−** kannst du den Originaltext ein- und ausblenden. Die Notiz bleibt unverändert.
+Stage Mode zeigt immer die vollständige Notiz als Manuskript. Die Gliederung dient zum Springen zwischen Seiten.
 
 ### Beispiel für einen Vortrag
 
@@ -39,7 +37,6 @@ Unter **Einstellungen → Stage Mode** wählst du die Startansicht und die Funkt
 ---
 duration: 5
 stage:
-  view: Disposition
   preview: true
   bibleZoom: true
   biblePreview: true
@@ -71,7 +68,7 @@ Welche Zusage haben wir gerade gelesen?
 **Was nehmen wir mit?**
 ```
 
-Alle Callout-Typen bleiben in allen drei Ansichten sichtbar. Die optionale automatische Erkennung markiert ausgeschriebene deutsche Bibelstellen im Fließtext, etwa `Psalm 37:10, 11` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt.
+Alle Callout-Typen bleiben sichtbar. Die optionale automatische Erkennung markiert ausgeschriebene deutsche Bibelstellen im Fließtext, etwa `Psalm 37:10, 11` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt.
 
 ### Bibelstellen im Vortrag
 
@@ -83,8 +80,8 @@ Alle Callout-Typen bleiben in allen drei Ansichten sichtbar. Die optionale autom
 > ![[1. Mose 49#33-50:2]]
 ```
 
-- **[!bibel]** zeigt eine blaue Karte mit Buchsymbol. In der Disposition öffnet **+** den eingeklappten Text.
-- **[!lesen]** zeigt eine grüne Karte mit offenem Buch und „LIES“. Sie bleibt auch in der Disposition geöffnet. Vorhandene Titel wie `[!bibel] Lies Jesaja 41:10` gelten ebenfalls als Lesestellen.
+- **[!bibel]** zeigt eine blaue Karte mit Buchsymbol. Der Text bleibt vollständig sichtbar.
+- **[!lesen]** zeigt eine grüne Karte mit offenem Buch und „LIES“. Vorhandene Titel wie `[!bibel] Lies Jesaja 41:10` gelten ebenfalls als Lesestellen.
 - Ohne eigenen Titel übernimmt Stage Mode die Stellen aus den Einbettungen. Ein eigener Titel hat Vorrang.
 - Tippe auf die Titelzeile für größere Schrift und eine sichtbare Uhr. Tippe erneut in die Leseansicht oder drücke Esc, um zur bisherigen Position zurückzukehren. Horizontales Wischen wechselt die Seite.
 - Am unteren Rand erscheint die erste Lesestelle der nächsten Seite. Sie hat Vorrang vor „Nächste Zeile“. Beide Vorschauen lassen sich unabhängig schalten.
@@ -97,13 +94,9 @@ Stage Mode lädt keine Bibeltexte herunter. Karten aus Bible Study Companion wer
 
 Unter **Einstellungen → Stage Mode → Sync Engine pausieren** kannst du den Abgleich während des Vortrags aussetzen. Die Option ist standardmäßig aus und nur in den Plugin-Einstellungen verfügbar. Sie gilt ausschließlich für das Community-Plugin `sync-engine`. Ein laufender Abgleich darf fertig werden. Stage Mode prüft alle zwei Sekunden auf Leerlauf, entlädt das Plugin für diese Sitzung und lädt es beim Beenden wieder, sofern es weiterhin aktiviert ist. Dabei können dessen Startregeln für den Abgleich greifen. Die Integration nutzt interne Schnittstellen von Obsidian und Sync Engine. Bei unbekanntem Status bleibt Sync Engine aktiv.
 
-### Regie und Zeitplan
+### Regiehinweise
 
 **Regiehinweise** erkennen `[Pause]`, `[Bild 1]`, `[Bild links]`, `[Bild rechts]`, `[Danke für das Bild]`, `[Umblättern]`, `[Interview]`, `[Loben]`, `[Video]`, `[Frage]`, `[Warten]`, `[Betonen]` und `[Blickkontakt]`. Sie lösen keine Wiedergabe aus. Automatische Umbrüche halten kurze Listen und alleinstehende Hinweise möglichst beim folgenden Inhalt. Die optionale Vorschau zeigt den Anfang der nächsten Seite.
-
-**Zeitplanung** liest Minuten in Klammern am Ende von `##`-Überschriften. Bei Zeitangaben oder während einer Probe beginnt jeder Hauptpunkt auf einer eigenen Seite, auch in Auto und --- . Der erste Abschnitt umfasst auch die Einleitung davor. Die große Uhr gilt für den gesamten Vortrag. Die zweite Zeile zeigt die Zeit bis zum geplanten Abschnittsende. „Start +00:34“ bedeutet 34 Sekunden später begonnen, „Start −00:34“ entsprechend früher. Nach Überschreiten des Endpunkts erscheint ein Plus. Die Gliederung nennt die Budgets und bietet den Sprung zum nächsten Hauptpunkt. Liegen in Auto oder `---` mehrere Hauptpunkte auf einer Seite, nennt die Gliederung alle Titel. **Nächster Hauptpunkt** hebt die nächste Überschrift auf derselben Seite hervor. Blättern setzt die Gesamtzeit nie zurück.
-
-**Aa → Probe starten** setzt den Timer zurück, springt zum Anfang und startet die Messung. Pausen über die Uhr zählen nicht. Beim Zurückblättern wird weitere Zeit dem jeweiligen Abschnitt zugerechnet. **Aa → Probe beenden** oder zweimal Esc öffnet die Tabelle mit Soll, Ist und Differenz. Über **Schließen** gelangst du zurück. Ohne aktivierte Speicherung verschwindet das Ergebnis beim Schließen. Mit Speicherung siehst du unter **Aa → Verlauf** die letzten drei Proben zum Vergleich, einschließlich Abschnittstiteln und Datum. Diese Daten liegen im lokalen Speicher unter Vaultname und Notizpfad. **Verlauf löschen** löscht die Einträge dieser Notiz nach Bestätigung. Abschalten der Speicherung gilt sofort, auch für eine laufende Probe. Bestehende Daten bleiben erhalten.
 
 **Aa → Sperren** schützt standardmäßig Einstellungen, Links, Timer-Reset und Beenden. Zum Entsperren oben links auf das Schloss tippen. Hat die Sperre keinen Einfluss auf die Darstellung, findest du **Entsperren** im Aa-Menü. Blättern, Gliederung und Start/Pause bleiben verfügbar.
 
@@ -113,17 +106,15 @@ Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben
 
 | Schlüssel | Bedeutung |
 | --- | --- |
-| `view` | Manuskript, Disposition oder Kurzfassung |
-| `plan`, `outline` | Zeitplanung und erweiterte Gliederung |
 | `clock`, `progress`, `preview` | Uhr, Fortschritt, nächste Zeile |
 | `warning` | Vorwarnzeit in Sekunden, 0 schaltet sie ab |
 | `bibleZoom`, `biblePreview` | Leseansicht und Ankündigung der nächsten Lesestelle (beide standardmäßig an) |
 | `autoBible`, `cues`, `highlight` | Automatische Erkennung im Fließtext, Regie, farbige Kernaussagen |
-| `smart`, `practice`, `awake` | Umbrüche, Probenfunktion, Bildschirm wach halten |
+| `smart`, `awake` | Umbrüche, Bildschirm wach halten |
 | `lock` | Gesperrt starten |
 | `appearance`, `links`, `reset`, `exit` | Schutz der jeweiligen Funktion bei aktiver Sperre |
 
-Alle Schalter verwenden `true` oder `false`. Während einer Probe bleibt die Uhr sichtbar. Die Funktion zum Wachhalten benötigt Unterstützung durch das Gerät.
+Alle Schalter verwenden `true` oder `false`. Die Funktion zum Wachhalten benötigt Unterstützung durch das Gerät.
 
 ## Eine Notiz vorbereiten
 
@@ -170,7 +161,7 @@ Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schli
 
 ### Timer und Wiederaufnahme
 
-- Ohne `duration` gilt bei vollständigem Zeitplan die Summe der Abschnitte, sonst zählt die Uhr aufwärts. Mit `duration: 0` zählt sie immer aufwärts. Positive Werte geben die Vortragsdauer in Minuten an.
+- Ohne `duration` zählt die Uhr aufwärts. Mit `duration: 0` zählt sie immer aufwärts. Positive Werte geben die Vortragsdauer in Minuten an.
 - Standardmäßig warnt der Countdown bei zwei Minuten Restzeit. Auf dem gelben Hintergrund erscheint die Warnung in dunklem Orange. Ab null wird er rot und zeigt die überzogene Zeit mit Minuszeichen an.
 - Halte die Uhr **0,8 Sekunden** gedrückt, um sie zu stoppen und auf den Ausgangswert zurückzusetzen.
 - Öffnest du dieselbe Notiz innerhalb von **fünf Minuten** erneut in Stage Mode, kehrst du zur letzten Leseposition zurück. Eine laufende Uhr läuft weiter, eine pausierte bleibt stehen. Die Unterbrechung zählt nicht mit.
@@ -182,7 +173,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.5.2.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.5.4.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 
@@ -190,7 +181,7 @@ Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausf�
 
 | Befehl | Wirkung |
 | --- | --- |
-| `npm test` | Typprüfung und Tests zu Seiten und Zeitplanung |
+| `npm test` | Typprüfung und Seitentests |
 | `npm run verify` | Alle Tests einschließlich Deployment und Browsern ausführen und erst danach das ZIP erstellen |
 | `npm run build` | Nur main.js erzeugen |
 | `npm run package` | Prüfen, bauen und portables ZIP unter releases erzeugen |

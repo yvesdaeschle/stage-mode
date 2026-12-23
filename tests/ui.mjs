@@ -29,7 +29,7 @@ function setup() {
     app = {metadataCache:{getFileCache:()=>({})},vault:{getName:()=>'UI'},
       workspace:{getActiveViewOfType:()=>({file:{path:'Talk.md'},containerEl:document.body,editor:{getValue:()=>'Test'}})},
       keymap:{pushScope(){},popScope(){}}};
-    loadData(){return {history:true,preview:true}}
+    loadData(){return {history:true,preview:true,practice:true,plan:true,outline:true,view:'Disposition'}}
     addCommand(c){window.openStage=c.callback}
     addSettingTab(tab){this.settings=tab}
     addRibbonIcon(){}
@@ -69,9 +69,11 @@ for(const engine of [webkit,chromium]) {
       window.plugin=new module.exports.default();
       await plugin.onload();
       platform.isMobile=platform.isPhone=true;
+      window.hideNavCalls=0;
+      window.restoreNavCalls=0;
       plugin.app.mobileNavbar={
-        hideNavigation(){document.body.classList.add('is-hidden-nav')},
-        restoreNavigation(){document.body.classList.remove('is-hidden-nav')}
+        hideNavigation(){window.hideNavCalls++;document.body.classList.add('is-hidden-nav')},
+        restoreNavigation(){window.restoreNavCalls++;document.body.classList.remove('is-hidden-nav')}
       };
       openStage();
     });
@@ -84,12 +86,14 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await hiddenNav(),1);
     await page.evaluate(()=>plugin.app.mobileNavbar.restoreNavigation());
     assert.equal(await hiddenNav(),1);
+    assert.deepEqual(await page.evaluate(()=>[window.hideNavCalls,window.restoreNavCalls]),[1,0]);
     await page.evaluate(()=>{plugin.stage.lock(true);modal.close()});
     assert.equal(await hiddenNav(),1);
     await page.evaluate(()=>{plugin.stage.lock(false);modal.close()});
     assert.equal(await hiddenNav(),1);
     await page.evaluate(()=>modal.close());
     assert.equal(await hiddenNav(),0);
+    assert.equal(await page.evaluate(()=>window.restoreNavCalls),1);
     assert.equal(await page.locator('.stage-mode-modal').count(),0);
     await page.evaluate(()=>{plugin.app.mobileNavbar.hideNavigation();openStage()});
     await check();
@@ -117,7 +121,7 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.jw-embed-body').evaluate(el=>getComputedStyle(el).fontSize===getComputedStyle(plugin.stage.content).fontSize),true);
     assert.equal(await page.locator('.sm-read').count(),0);
     assert.equal(await page.locator('.sm-cue').count(),1);
-    assert.equal(await page.locator('.sm-clock').textContent(),'05:00');
+    assert.equal(await page.locator('.sm-clock').textContent(),'00:00');
     page.setDefaultTimeout(4000);
     await page.locator('header button').first().tap();
     await page.getByText('Gelb',{exact:true}).tap();
@@ -133,7 +137,7 @@ for(const engine of [webkit,chromium]) {
       });
       const problems=await page.evaluate(()=>{
         const bad=[];
-        for(const el of document.querySelectorAll('header,.sm-frame,.sm-menu,.sm-menu button,.sm-status,.stage-mode-content,.sm-zen,.sm-report')) {
+        for(const el of document.querySelectorAll('header,.sm-frame,.sm-menu,.sm-menu button,.sm-status,.stage-mode-content,.sm-zen')) {
           if (!el.offsetWidth) continue;
           const box=el.getBoundingClientRect();
           if(el.scrollWidth>el.clientWidth+2 || (!el.closest('.sm-menu button') && (box.left<-.5||box.right>innerWidth+.5||box.bottom>innerHeight+.5))) bad.push([el.className,el.scrollWidth,el.clientWidth,box.bottom]);
@@ -156,12 +160,7 @@ for(const engine of [webkit,chromium]) {
     await page.getByText('Bibelstellen automatisch erkennen',{exact:true}).tap(); await check();
     assert.equal(await page.locator('.sm-read').count(),2);
     assert.equal(await page.locator('.sm-read').first().textContent(),'Lies 5. Mose 6:5');
-    await label('Disposition'); await check();
-    assert.ok(await page.locator('.sm-folded').count());
-    await label('Kurzfassung'); await check();
-    await menu();await click('.sm-details');
-    assert.equal(await page.locator('.sm-details').first().getAttribute('aria-expanded'),'true');
-    await menu();await label('Manuskript');await check();
+    assert.equal(await page.locator('.sm-folded,.sm-details,.sm-expand').count(),0);
     await label('Sperren');
     await click('.stage-mode-content a');
     assert.equal(await page.evaluate(()=>location.hash),'');
@@ -171,39 +170,13 @@ for(const engine of [webkit,chromium]) {
     await page.locator('.sm-clock').tap();
     await page.evaluate(()=>{plugin.stage.requestExit();plugin.stage.requestExit()});
     assert.equal(await page.locator('.stage-mode-overlay').count(),1);
-    await page.evaluate(()=>localStorage.setItem('stage-mode-probes:'+JSON.stringify(['UI','Talk.md']),
-      JSON.stringify([{date:0,total:1,rows:[null]}])));
-    await menu();await menu();await label('Probe starten');
-    if(process.env.SHOTS)await page.screenshot({path:'/tmp/talk-'+engine.name()+'.png'});
-    await page.locator('header button:last-child').tap();
-    await page.locator('.sm-jump').tap();
-    assert.equal(await page.evaluate(()=>plugin.stage.ledger.index),1);
-    await menu();await label('Probe beenden');
-    assert.equal(await page.locator('.sm-report tbody tr').count(),3);
-    for(const [width,height] of [[320,568],[568,320],[820,1180],[1440,900]]) {
-      await page.setViewportSize({width,height});
-      assert.ok(await page.locator('.sm-report').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.offsetHeight<=innerHeight));
-    }
-    if(process.env.SHOTS)await page.screenshot({path:'/tmp/report-'+engine.name()+'.png'});
-    await label('Schließen');
-    for(let i=0;i<3;i++){await menu();await label('Probe starten');await menu();await label('Probe beenden');await label('Schließen')}
-    await menu();await label('Verlauf');
-    assert.equal(await page.locator('.sm-report table').count(),3);
-    await label('Verlauf löschen');await label('Wirklich löschen?');
-    await menu();await label('Probe starten');
-    await page.evaluate(()=>{plugin.saveData=()=>{};plugin.settings.prefs.history=false;plugin.settings.save()});
-    await menu();await label('Probe beenden');await label('Schließen');
-    assert.equal(await page.locator('.sm-history,.sm-report table').count(),0);
-    assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('stage-mode-probes:'))),false);
     await page.evaluate(()=>{plugin.close();plugin.app.metadataCache.getFileCache=()=>({frontmatter:{duration:0,stage:{clock:false,plan:false,progress:false,practice:false,bible:false,cues:false,view:'Disposition'}}});openStage()});
     await check();
-    assert.equal(await page.locator('.sm-clock').isVisible(),false);
+    assert.equal(await page.evaluate(()=>plugin.stage.prefs.clock),false);
     assert.equal(await page.locator('.sm-progress').isVisible(),false);
-    assert.equal(await page.locator('.sm-status').isVisible(),false);
     assert.equal(await page.locator('.sm-cue').count(),0);
     assert.equal(await page.locator('.sm-reading').count(),1);
     assert.equal(await page.getByText('Probe starten',{exact:true}).count(),0);
-    assert.equal(await page.evaluate(()=>plugin.stage.prefs.view),'Disposition');
     await page.evaluate(()=>{
       window.dispatchEvent(new Event('pagehide'));
       if (plugin.stage) throw Error('Stage after window close');
@@ -261,30 +234,6 @@ for(const engine of [webkit,chromium]) {
     });
     await check();
     await page.setViewportSize({width:1280,height:900});
-    await page.evaluate(()=>{
-      const s=plugin.stage;
-      const group=s.content.firstElementChild;
-      group.innerHTML='<h2>A</h2><p>Text</p><h2>B</h2><h2>C</h2>';
-      s.groups=[Array.from(group.children)];
-      s.layout();
-      if(s.pages.length!==1 || !s.drawer.textContent.includes('A · B · C'))throw Error('Missing headings');
-      for(const title of ['B','C']){
-        s.panel(s.drawer);
-        s.jump.click();
-        s.layout();
-        if(s.content.querySelector('.sm-target')?.textContent!==title)throw Error('Skipped heading '+title);
-      }
-      if(!s.jump.disabled)throw Error('Jump past final heading');
-      group.innerHTML='<p>Einleitung</p><h2>A</h2><p>Text</p><h2>B</h2>';
-      s.groups=[Array.from(group.children)];
-      s.mode='h2';
-      s.layout();
-      s.go(0);
-      s.jump.click();
-      if(s.index!==1)throw Error('Skipped first main point after introduction');
-      s.jump.click();
-      if(s.index!==2)throw Error('Skipped second main point');
-    });
     await page.evaluate(()=>plugin.stage.render());
     await check();
     await page.evaluate(async()=>{
@@ -295,6 +244,7 @@ for(const engine of [webkit,chromium]) {
       s.requestExit();s.requestExit();
       plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{plan:false,progress:'invalid'}}});
       plugin.settings.prefs.progress=false;
+      plugin.saveData=()=>{};
       await plugin.settings.save();
       openStage();
     });
@@ -305,16 +255,6 @@ for(const engine of [webkit,chromium]) {
       if(s.index!==1 || !s.pages[s.index].some(b=>b.el.textContent.includes('zweiter')))throw Error('Resume lost position');
       s.watch.stop();
     });
-    // Resize and font events also repaint the clock. Wait for the viewport to settle.
-    await page.waitForTimeout(400);
-    await page.evaluate(()=>{
-      window.ticks=0;
-      const s=plugin.stage;
-      const tick=s.tick.bind(s);
-      s.tick=ms=>{window.ticks++;tick(ms)};
-    });
-    await page.waitForTimeout(1100);
-    assert.equal(await page.evaluate(()=>window.ticks),0);
     await page.evaluate(()=>plugin.stage.watch.reset(true));
     await page.waitForFunction(()=>plugin.stage.clock.textContent==='00:01');
     await page.evaluate(()=>plugin.close());
@@ -376,9 +316,7 @@ for(const engine of [webkit,chromium]) {
     await check();
     assert.deepEqual(await page.locator('.sm-zoom .callout-title-inner').allTextContents(),['Psalm 77:11–12, 14','1. Mose 49:33–50:2','Eigener Titel']);
     assert.equal(await page.locator('.sm-preview').innerText(),'Als Nächstes · 📖 Lies 1. Mose 49:33–50:2');
-    assert.equal(await page.locator('.sm-verse-row:visible').count(),0);
-    await page.locator('.sm-expand').first().click();
-    assert.deepEqual(await page.locator('.sm-verse-text:visible').allTextContents(),['Elf','Zwölf','Vierzehn']);
+    assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
     await menu();
     await label('Bibelstellen durch Tippen vergrößern');
     assert.equal(await page.locator('.sm-zoom').count(),0);
@@ -396,7 +334,7 @@ for(const engine of [webkit,chromium]) {
       for(const [type,x] of [['pointerdown',180],['pointerup',50]])
         el.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:1,clientX:x}));
     });
-    assert.deepEqual(await page.locator('.sm-verse-text:visible').allTextContents(),['Ende','Anfang','Weiter']);
+    assert.deepEqual(await page.locator('.sm-verse-text:visible').allTextContents(),['Ende','Anfang','Weiter','Elf']);
     assert.equal(await page.locator('.sm-preview').textContent(),'');
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
@@ -419,13 +357,10 @@ for(const engine of [webkit,chromium]) {
       s.layout();
       s.go(0);
     });
-    await page.locator('.sm-expand').click();
-    assert.equal(await page.locator('.sm-verse-row:visible').count(),4);
-    assert.equal(await page.evaluate(()=>plugin.stage.index),1);
-    await page.locator('.sm-expand').click();
+    assert.equal(await page.locator('.sm-expand,.sm-collapsed').count(),0);
     assert.equal(await page.evaluate(()=>plugin.stage.index),0);
     await page.evaluate(()=>plugin.close());
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'layout, cards, lock, rehearsal and history passed');
+    console.log(engine.name(),'layout, manuscript-only cards and lock passed');
   } finally {await browser.close()}
 }

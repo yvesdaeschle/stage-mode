@@ -1,9 +1,7 @@
 import { reference } from './scripture';
 import { setIcon } from 'obsidian';
 import type { Options } from './options';
-import { button } from './preferences';
 
-const heading = 'h1,h2,h3,h4,h5,h6';
 const cue = /\[\s*(Pause|Bild(?:\s+(?:\d+|links|rechts))?|Danke für das Bild|Interview|Loben|Umblättern|Video|Frage|Warten|Betonen|Blickkontakt)\s*\]/gi;
 
 const books = 'Mose|Josua|Richter|Ruth|Samuel|Könige|Chronika|Esra|Nehemia|Esther|Hiob|Psalm(?:en)?|Sprüche|Prediger|Hohes Lied|Jesaja|Jeremia|Klagelieder|Hesekiel|Daniel|Hosea|Joel|Amos|Obadja|Jona|Micha|Nahum|Habakuk|Zephanja|Haggai|Sacharja|Maleachi|Matthäus|Markus|Lukas|Johannes|Apostelgeschichte|Römer|Korinther|Galater|Epheser|Philipper|Kolosser|Thessalonicher|Timotheus|Titus|Philemon|Hebräer|Jakobus|Petrus|Judas|Offenbarung';
@@ -48,7 +46,7 @@ export function setBibleZoom(container: HTMLElement, enabled: boolean) {
   }
 }
 
-export function cards(group: HTMLElement, prefs: Options, layout: (anchor: HTMLElement) => void) {
+export function cards(group: HTMLElement, prefs: Options) {
   if (prefs.cues) decorate(group, cue);
   if (prefs.autoBible) decorate(group, bible);
   group.querySelectorAll<HTMLElement>('.callout:is([data-callout="bibel"],[data-callout="lesen"])').forEach(el => {
@@ -67,49 +65,6 @@ export function cards(group: HTMLElement, prefs: Options, layout: (anchor: HTMLE
     if (reading && !/^lies\s/i.test(label)) el.classList.add('sm-read-prefix');
     const icon = title.querySelector<HTMLElement>('.callout-icon');
     if (icon) setIcon(icon, reading ? 'book-open' : 'book');
-    if (prefs.view === 'Disposition' && !reading) {
-      const fold = button(title, '+', () => {
-        const folded = el.classList.toggle('sm-collapsed');
-        fold.textContent = folded ? '+' : '−';
-        fold.setAttribute('aria-expanded', String(!folded));
-        layout(el);
-      });
-      fold.addEventListener('click', event => event.stopPropagation());
-      fold.classList.add('sm-expand');
-      fold.ariaLabel = 'Bibeltext ein- oder ausklappen';
-      fold.setAttribute('aria-expanded', 'false');
-      el.classList.add('sm-collapsed');
-    }
   });
   if (prefs.bibleZoom) setBibleZoom(group, true);
-  if (prefs.view === 'Manuskript') return;
-  let hidden: HTMLElement[] = [];
-  for (const node of Array.from(group.children) as HTMLElement[]) {
-    const list = node.matches('ul,ol') || node.querySelector(':scope > ul,:scope > ol');
-    const marked = Array.from(node.querySelectorAll('strong,mark'));
-    if (node.querySelector('.internal-embed,img,.callout') || node.matches(heading) || node.querySelector(heading + ',.sm-cue,.sm-read,.sm-verse') ||
-      node.matches('.callout,img,.internal-embed') || (prefs.view === 'Disposition' && (list || marked.length))) {
-      hidden = [];
-      continue;
-    }
-    const summary = marked.map(m => m.textContent).join(' · ');
-    if (summary) hidden = [];
-    if (!hidden.length) {
-      const targets = hidden;
-      const toggle = button(group, summary || 'Details', () => {
-        const open = toggle.getAttribute('aria-expanded') !== 'true';
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.textContent = (summary || 'Details') + (open ? ' −' : ' +');
-        targets.forEach(el => el.classList.toggle('sm-folded', !open));
-        layout(toggle);
-      });
-      toggle.addClass('sm-details');
-      toggle.textContent += ' +';
-      toggle.setAttribute('aria-expanded', 'false');
-      node.before(toggle);
-    }
-    hidden.push(node);
-    node.addClass('sm-folded');
-    if (summary) hidden = [];
-  }
 }
