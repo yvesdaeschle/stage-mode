@@ -72,7 +72,7 @@ Welche Zusage haben wir gerade gelesen?
 **Was nehmen wir mit?**
 ```
 
-Alle Callout-Typen bleiben sichtbar. Die optionale automatische Erkennung markiert ausgeschriebene deutsche Bibelstellen im Fließtext — auch nummerierte Bücher und Bereiche mit `-`, etwa `Psalm 37:10, 11`, `Psalm 38:1-2`, `5. Mose 6:5` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt. Fettgedruckte Stellen erscheinen als Kernaussagen mit gelbem Textmarker (Schalter `highlight`, Standard an); der Text bleibt dabei fett und in der Textfarbe. Auch mit `==…==` markierter Text wird als Textmarker dargestellt.
+Alle Callout-Typen bleiben sichtbar. Fettgedruckte Stellen erscheinen als Kernaussagen mit gelbem Textmarker (Schalter `highlight`, Standard an); der Text bleibt dabei fett und in der Textfarbe. Auch mit `==…==` markierter Text wird als Textmarker dargestellt.
 
 ### Bibelstellen im Vortrag
 
@@ -94,13 +94,22 @@ Stage Mode liest lokale Kapitelnotizen mit nummerierten Überschriften wie `####
 
 Stage Mode lädt keine Bibeltexte herunter. Karten aus Bible Study Companion werden ohne doppelte Kopfzeilen und Links angezeigt. Für die helle und dunkle Darstellung sind keine CSS-Snippets nötig. Die frühere Option `bible` entfällt, die Kartengestaltung ist immer aktiv.
 
+### Bibelstellen automatisch erkennen
+
+Die optionale automatische Erkennung (`autoBible`, standardmäßig aus) hebt ausgeschriebene deutsche Bibelstellen im Fließtext hervor. Die Notiz bleibt unverändert; die Stellen werden weder verlinkt noch mit Bibeltext gefüllt.
+
+- **Einschalten:** dauerhaft unter **Einstellungen → Stage Mode → Bibel und Regie → Bibelstellen automatisch erkennen** (gilt ab dem nächsten Öffnen), für die laufende Sitzung unter **Aa → Optionen für diese Sitzung** (wirkt sofort) oder pro Notiz mit `autoBible: true` unter `stage:` im Frontmatter.
+- **Schreibweise:** ausgeschriebene deutsche Buchnamen mit Kapitel und Vers, z. B. `Psalm 37:10, 11`, `Psalm 38:1-2`, `5. Mose 6:5` oder `Lies Jesaja 41:10`. Nummerierte Bücher wie `1. Mose`, `2. Samuel` oder `1. Korinther` werden mit Nummer erkannt; Fortsetzungen sind mit `,`, `-` oder `–` innerhalb desselben Kapitels möglich. Übliche Abkürzungen wie `Ps 37:10` oder `1Mo 49:33` werden nur bei Einbettungen aufgelöst, nicht von der automatischen Erkennung; kapitelübergreifende Bereiche wie `Psalm 77:20-78:1` unterstützt die automatische Erkennung nicht.
+- **Darstellung:** ohne `Lies ` erscheint die Stelle blau; steht `Lies ` direkt davor, wird die ganze Stelle inklusive `Lies ` zusätzlich fett und unterstrichen. Die Hervorhebung ist rein darstellend und verschwindet beim Ausschalten wieder.
+- **Ausgenommen:** Code, Links, Schaltflächen, Formeln, interne Einbettungen und bestehende Callouts (einschließlich Bibel- und Notizboxen).
+
 ### Sync Engine pausieren
 
 Unter **Einstellungen → Stage Mode → Sync Engine pausieren** kannst du den Abgleich während des Vortrags aussetzen. Die Option ist standardmäßig aus und nur in den Plugin-Einstellungen verfügbar. Sie gilt ausschließlich für das Community-Plugin `sync-engine`. Ein laufender Abgleich darf fertig werden. Stage Mode prüft alle zwei Sekunden auf Leerlauf, entlädt das Plugin für diese Sitzung und lädt es beim Beenden wieder, sofern es weiterhin aktiviert ist. Dabei können dessen Startregeln für den Abgleich greifen. Die Integration nutzt interne Schnittstellen von Obsidian und Sync Engine. Bei unbekanntem Status bleibt Sync Engine aktiv.
 
 ### Regiehinweise
 
-**Regiehinweise** erkennen `[Pause]`, `[Bild 1]`, `[Bild links]`, `[Bild rechts]`, `[Danke für das Bild]`, `[Umblättern]`, `[Interview]`, `[Loben]`, `[Video]`, `[Frage]`, `[Warten]`, `[Betonen]` und `[Blickkontakt]`. Sie lösen keine Wiedergabe aus. Wie die automatische Bibel-Erkennung markieren sie nichts in Code, Links, Schaltflächen, Formeln oder bestehenden Callouts. Automatische Umbrüche halten kurze Listen und alleinstehende Hinweise möglichst beim folgenden Inhalt. Die optionale Vorschau zeigt den Anfang der nächsten Seite.
+**Regiehinweise** erkennen `[Pause]`, `[Bild 1]`, `[Bild links]`, `[Bild rechts]`, `[Danke für das Bild]`, `[Umblättern]`, `[Interview]`, `[Loben]`, `[Video]`, `[Frage]`, `[Warten]`, `[Betonen]` und `[Blickkontakt]`. Sie lösen keine Wiedergabe aus. Wie die automatische Bibel-Erkennung markieren sie nichts in Code, Links, Schaltflächen, Formeln oder bestehenden Callouts. Automatische Umbrüche halten Regiehinweise bei aktivem Smart-Zusammenhalt möglichst beim folgenden Inhalt (siehe Seitenumbrüche). Die optionale Vorschau zeigt den Anfang der nächsten Seite.
 
 **Aa → Sperren** schützt standardmäßig Einstellungen, Links, Timer-Reset und Beenden. Zum Entsperren oben links auf das Schloss tippen. Hat die Sperre keinen Einfluss auf die Darstellung, findest du **Entsperren** im Aa-Menü. Blättern, Gliederung und Start/Pause bleiben verfügbar. Jeder der vier Schutzbereiche (Darstellung, Links, Zurücksetzen der Uhr, Beenden) lässt sich einzeln ein- und ausschalten — in den Plugin-Einstellungen, im Frontmatter und in den Sitzungsoptionen; ohne Schutz bleibt die jeweilige Funktion trotz Sperre verfügbar. Fußnoten-Sprünge innerhalb des Manuskripts bleiben auch bei aktivem Link-Schutz möglich (siehe unten).
 
@@ -131,8 +140,8 @@ Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben
 | `clock`, `progress`, `preview` | Uhr, Fortschritt, nächste Zeile |
 | `warning` | Vorwarnzeit in Sekunden, 0 schaltet sie ab |
 | `bibleZoom`, `biblePreview` | Leseansicht und Ankündigung der nächsten Lesestelle (beide standardmäßig an) |
-| `autoBible`, `cues`, `highlight` | Automatische Erkennung im Fließtext, Regie, Kernaussagen (Fettgedrucktes als Textmarker) |
-| `smart`, `awake` | Umbrüche, Bildschirm wach halten |
+| `autoBible`, `cues`, `highlight` | Automatische Bibel-Erkennung im Fließtext (Standard aus), Regie, Kernaussagen (Fettgedrucktes als Textmarker) |
+| `smart`, `awake` | Zusammenhängende Karten bei automatischen Umbrüchen (Standard an), Bildschirm wach halten |
 | `notes` | Notizboxen erlauben und Eingaben in die Notiz speichern |
 | `lock` | Gesperrt starten |
 | `appearance`, `links`, `reset`, `exit` | Schutz der jeweiligen Funktion bei aktiver Sperre |
@@ -173,12 +182,18 @@ Unter **Aa → Seitenumbruch** wählst du den Standard für dein Gerät. Mit der
 
 | Menü | Wert für `breaks` | Wann beginnt eine neue Seite? |
 | --- | --- | --- |
-| Hybrid | `hybrid` | Bei einer Überschrift der Ebene 2 (`##`) und wenn der Platz ausgeht. Das ist die Voreinstellung. |
-| H2 | `h2` | Bei einer Überschrift der Ebene 2. Lange Abschnitte bleiben scrollbar. |
-| Auto | `auto` | Sobald der nächste Inhalt nicht mehr auf die Seite passt. |
-| `---` | `hr` | Bei einer eigenen Zeile mit drei Bindestrichen. Lange Abschnitte bleiben scrollbar. |
+| Hybrid | `hybrid` | Bei `<!-- page -->`, bei jeder Überschrift der Ebene 2 (`##`) und automatisch, sobald der nächste Inhalt nicht mehr auf die Seite passt. Das ist die Voreinstellung. |
+| H2 | `h2` | Bei `<!-- page -->` und bei jeder Überschrift der Ebene 2 (`##`). Kein automatischer Umbruch nach Platz; lange Abschnitte bleiben scrollbar. |
+| Auto | `auto` | Bei `<!-- page -->` und automatisch, sobald der nächste Inhalt nicht mehr auf die Seite passt. `##`-Überschriften lösen allein keine neue Seite aus. |
+| `---` | `hr` | Bei `<!-- page -->` und bei jeder alleinstehenden `---`-Zeile. Kein automatischer Umbruch; lange Abschnitte bleiben scrollbar. |
 
-Mit `<!-- page -->` erzwingst du in jedem Modus einen Seitenwechsel. In Codeblöcken, Inline-Code und `%%`-Kommentaren werden `<!-- page -->` — und im Modus `---` auch `---` — nicht als Umbruch erkannt. In **Hybrid** und **H2** bleibt ein einzelner Titel (`#`) mit der direkt folgenden Abschnittsüberschrift (`##`) zusammen. Läuft ein automatischer Umbruch mitten im Text, wandern Überschriften am Seitenende mit ihrem Inhalt auf die nächste Seite.
+**Hybrid = H2 + Auto:** Hybrid verbindet die feste Gliederung durch `##` mit dem automatischen Umbruch von Auto. Auto eignet sich für fortlaufenden Text, Hybrid für ein gegliedertes Vortragsmanuskript. In Hybrid und H2 erzwingen nur `##`-Überschriften einen Umbruch; `#` sowie `###` bis `######` tun das nicht. Ein einzelner `#`-Titel bleibt mit der direkt folgenden `##`-Überschrift auf der Titelseite.
+
+Automatische Umbrüche (Hybrid und Auto) setzen am Blockrand an: Passt der nächste Block nicht mehr auf die Seite, wandert er auf die nächste Seite; Überschriften am Seitenende wandern mit ihrem folgenden Inhalt mit. Ist ein einzelner Block höher als die Seite, bekommt er eine eigene scrollbare Seite. Mit **Zusammenhängende Karten** (`smart`, Standard an) bleiben kurze Listen, alleinstehende Regie- oder `Lies …`-Hinweise und Notizboxen bei automatischen Umbrüchen möglichst mit dem folgenden Inhalt zusammen; ohne `smart` können Listen zwischen Punkten geteilt werden. `smart` wirkt nur in Hybrid und Auto.
+
+Mit `<!-- page -->` erzwingst du in jedem Modus einen Seitenwechsel. In Codeblöcken, Inline-Code und `%%`-Kommentaren werden `<!-- page -->` — und im Modus `---` auch `---` — nicht als Umbruch erkannt.
+
+Änderungen an Fenstergröße, Schriftgröße, Thema oder Modus berechnen die Seiten neu; die aktuelle Position bleibt möglichst erhalten.
 
 Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schließen. Beim nächsten Öffnen gilt wieder der Wert aus der Notiz. Der Gerätestandard bleibt erhalten.
 
@@ -198,7 +213,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.6.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.7.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 
