@@ -72,7 +72,7 @@ Welche Zusage haben wir gerade gelesen?
 **Was nehmen wir mit?**
 ```
 
-Alle Callout-Typen bleiben sichtbar. Die optionale automatische Erkennung markiert ausgeschriebene deutsche Bibelstellen im Fließtext — auch nummerierte Bücher und Bereiche mit `-`, etwa `Psalm 37:10, 11`, `Psalm 38:1-2`, `5. Mose 6:5` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt.
+Alle Callout-Typen bleiben sichtbar. Die optionale automatische Erkennung markiert ausgeschriebene deutsche Bibelstellen im Fließtext — auch nummerierte Bücher und Bereiche mit `-`, etwa `Psalm 37:10, 11`, `Psalm 38:1-2`, `5. Mose 6:5` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt. Fettgedruckte Stellen erscheinen als Kernaussagen mit gelbem Textmarker (Schalter `highlight`, Standard an); der Text bleibt dabei fett und in der Textfarbe. Auch mit `==…==` markierter Text wird als Textmarker dargestellt.
 
 ### Bibelstellen im Vortrag
 
@@ -131,7 +131,7 @@ Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben
 | `clock`, `progress`, `preview` | Uhr, Fortschritt, nächste Zeile |
 | `warning` | Vorwarnzeit in Sekunden, 0 schaltet sie ab |
 | `bibleZoom`, `biblePreview` | Leseansicht und Ankündigung der nächsten Lesestelle (beide standardmäßig an) |
-| `autoBible`, `cues`, `highlight` | Automatische Erkennung im Fließtext, Regie, farbige Kernaussagen |
+| `autoBible`, `cues`, `highlight` | Automatische Erkennung im Fließtext, Regie, Kernaussagen (Fettgedrucktes als Textmarker) |
 | `smart`, `awake` | Umbrüche, Bildschirm wach halten |
 | `notes` | Notizboxen erlauben und Eingaben in die Notiz speichern |
 | `lock` | Gesperrt starten |
@@ -198,7 +198,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.3.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.4.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 

@@ -11,7 +11,7 @@ export const switches = {
   pauseSync: ['Sync Engine pausieren', 'Nur bei Leerlauf für die Dauer des Vortrags entladen und anschließend neu laden. Laufende Abgleiche bleiben aktiv.'],
   progress: ['Fortschrittsbalken', 'Zeigt den Seitenfortschritt am unteren Rand.'],
   clock: ['Uhr anzeigen', 'Stoppuhr oder Countdown im Kopfbereich anzeigen.'],
-  highlight: ['Kernaussagen', 'Fettdruck in der Akzentfarbe darstellen.'],
+  highlight: ['Kernaussagen', 'Fettdruck wie mit Textmarker hervorheben.'],
   awake: ['Bildschirm wach halten', 'Wenn das Gerät es unterstützt, den Ruhemodus während des Vortrags verhindern.'],
   appearance: ['Sperre schützt Darstellung', 'Das Aa-Menü bis zum Entsperren ausblenden.'],
   links: ['Sperre schützt Links', 'Links während der Sperre deaktivieren.'],

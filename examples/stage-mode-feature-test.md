@@ -53,7 +53,8 @@ Text nach der Linie – hat dich der Modus `hr` auf eine neue Seite gebracht?
 - Wechsle **Schriftart** (Sans, Offen, Serif, Theme = deine Obsidian-Schrift), **Zeilenabstand** (Kompakt / Normal / Luftig) und **Thema** — probiere **Gelb** (das warme Gelb einer Moderationskarte), Hell, Dunkel und Papier. Auch Callouts bleiben in Hell/Dunkel lesbar, egal welche Darstellung der Vault nutzt.
 - Das sind Geräteeinstellungen: Schließe Stage Mode und öffne sie erneut — deine Wahl ist noch da.
 - Verändere die Fenstergröße oder drehe das Gerät (Hoch-/Querformat): Die Seiten teilen sich neu auf, deine Position bleibt erhalten.
-- **Fetter Text wird hervorgehoben**, solange „Kernaussagen“ an ist — wie dieser Satz. Schalte die Option in den Sitzungsoptionen aus und wieder ein, um den Unterschied zu sehen.
+- **Fetter Text erscheint wie mit gelbem Textmarker markiert**, solange „Kernaussagen“ an ist — wie dieser Satz (der Text bleibt fett und in normaler Farbe). Schalte die Option in den Sitzungsoptionen aus und wieder ein, um den Unterschied zu sehen.
+- Auch mit `==…==` markierter Text sieht so aus: ==dieser Satz ist mit dem Textmarker markiert==.
 
 ### Eine Überschrift der Ebene 3
 
@@ -118,7 +119,7 @@ Hinweise bleiben als rote Plaketten sichtbar und lösen nie eine Wiedergabe aus:
 
 [Warten]
 
-Ein Hinweis auf einer eigenen Zeile sollte beim folgenden Inhalt bleiben, wenn ein Seitenumbruch sie trennen würde (Smart-Modus). **Kernaussagen in Fettdruck** nutzen die Akzentfarbe — dieser ganze Satz ist eine.
+Ein Hinweis auf einer eigenen Zeile sollte beim folgenden Inhalt bleiben, wenn ein Seitenumbruch sie trennen würde (Smart-Modus). **Kernaussagen in Fettdruck** erscheinen wie mit gelbem Textmarker markiert — dieser ganze Satz ist eine.
 
 ## 8 · Callouts, Links, Aufgaben, Medien
 
@@ -201,7 +202,7 @@ In einem Codeblock wird aus einer Notizbox kein Eingabefeld — sie bleibt sicht
 
 Öffne **Aa → Sperren**: Während der Sperre wird die Aa-Schaltfläche zum Schloss (tippe sie oben links zum Entsperren an; sonst enthält das Aa-Menü „Entsperren“). Teste: Das Erscheinungsbild-Menü ist verborgen, Links sind nicht anklickbar (Ausnahme: Fußnoten — die 1 im ersten Absatz springt auch gesperrt zur Definition), das lange Drücken zum Zurücksetzen der Uhr ist blockiert, **Beenden** ist blockiert, bis entsperrt wird — aber Blättern (auch ‹/›), Gliederung, Uhr starten/pausieren und das Schreiben in Notizboxen funktionieren weiter.
 
-Schalte in **Aa → Optionen für diese Sitzung** jeden Schalter einmal um und beobachte die Wirkung: Uhr, Fortschrittsbalken, Vorschauen, Kernaussagen (Fett), Smart-Zusammenhalt, Regiehinweise, Bibel-Vergrößerung (Titel antippen funktioniert dann nicht mehr), Bibel-Vorschau, automatische Erkennung und **Notizboxen** aus (Boxen werden normale Callouts mit ihrem gespeicherten Text) und wieder an. Auch die vier Sperre-Teilschalter (**Sperre schützt Darstellung / Links / die Uhr / vor Beenden**) kannst du einzeln umschalten — ihre Wirkung siehst du erst bei aktiver Sperre. Nicht in den Sitzungs-Schaltern stehen **Gesperrt starten**, **Bildschirm wach halten** und **Sync Engine pausieren**: Sie wirken aus den Plugin-Einstellungen (bzw. aus dem Frontmatter, `lock`/`awake`).
+Schalte in **Aa → Optionen für diese Sitzung** jeden Schalter einmal um und beobachte die Wirkung: Uhr, Fortschrittsbalken, Vorschauen, Kernaussagen (Textmarker), Smart-Zusammenhalt, Regiehinweise, Bibel-Vergrößerung (Titel antippen funktioniert dann nicht mehr), Bibel-Vorschau, automatische Erkennung und **Notizboxen** aus (Boxen werden normale Callouts mit ihrem gespeicherten Text) und wieder an. Auch die vier Sperre-Teilschalter (**Sperre schützt Darstellung / Links / die Uhr / vor Beenden**) kannst du einzeln umschalten — ihre Wirkung siehst du erst bei aktiver Sperre. Nicht in den Sitzungs-Schaltern stehen **Gesperrt starten**, **Bildschirm wach halten** und **Sync Engine pausieren**: Sie wirken aus den Plugin-Einstellungen (bzw. aus dem Frontmatter, `lock`/`awake`).
 
 **Wiederaufnahme:** Verlasse Stage Mode mitten auf einer Seite bei laufendem Timer und öffne diese Notiz innerhalb von fünf Minuten erneut — du kehrst zur selben Seite zurück und der Timer lief weiter (die Unterbrechung zählt nicht mit). Ein pausierter Timer bleibt stehen. Nach einem Obsidian-Neustart ist der Zustand weg. Umgeschaltete Sitzungs-Optionen bleiben bei der Wiederaufnahme erhalten, solange sich der zugehörige Wert in den Plugin-Einstellungen oder im Frontmatter nicht geändert hat.
 
