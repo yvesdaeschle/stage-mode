@@ -6,6 +6,7 @@ import { App, Component, MarkdownRenderer, MarkdownView, Modal, Notice, Platform
 import { Block, blocks, measure, Mode, paginate, sections } from './pages';
 import { button, setupMenu } from './preferences';
 import { keepAwake, timer, TimerState } from './session';
+import { normalizeNoteValue, noteDefs, replaceNoteBody } from './inputs';
 
 interface Resume {
   key?: string;
@@ -104,6 +105,13 @@ class Stage extends Component {
   private requestExit!: () => void;
   private cancelExit!: () => void;
   private resizeId = 0;
+  private noteValues = new Map<string, string>();
+  private noteSaved = new Map<string, string>();
+  private noteLabels = new Map<string, string>();
+  private noteTimers = new Map<string, number>();
+  private noteSavePromises = new Map<string, Promise<void>>();
+  private noteConflicts = new Set<string>();
+  private editingNote = false;
   private rendering?: Component;
   private groups?: HTMLElement[][];
   private pages: Block[][] = [];
@@ -117,7 +125,11 @@ class Stage extends Component {
 
   onload() {
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter;
-    this.registerDomEvent(this.win, 'pagehide', () => this.close());
+    this.registerDomEvent(this.win, 'pagehide', () => {
+      if (Array.from(this.noteValues.keys()).some(id => this.noteDirty(id)))
+        void this.flushNotes().finally(() => this.close());
+      else this.close();
+    });
     this.root.tabIndex = -1;
     this.root.focus();
     this.preview.hidden = true;
@@ -152,7 +164,8 @@ class Stage extends Component {
       }
       if (this.confirmId && !this.zen.hidden) {
         this.cancelExit();
-        return this.close({ ...this.snapshot(this.watch.read()), prefs: this.prefs });
+        const state = { ...this.snapshot(this.watch.read()), prefs: this.prefs };
+        return void this.flushNotes().finally(() => this.close(state));
       }
       this.win.clearTimeout(this.confirmId);
       this.zen.hidden = false;
@@ -167,7 +180,8 @@ class Stage extends Component {
       item.prepend(icon);
     });
     this.register(() => {
-      for (const id of [this.hideId, this.confirmId, this.resizeId]) this.win.clearTimeout(id);
+      for (const id of [this.hideId, this.confirmId, this.resizeId, ...this.noteTimers.values()]) this.win.clearTimeout(id);
+      this.noteTimers.clear();
       this.rendering = undefined;
       this.root.remove();
       this.prior?.focus?.({ preventScroll: true });
@@ -259,7 +273,7 @@ class Stage extends Component {
           if (this.content) setBibleZoom(this.content, this.prefs.bibleZoom);
           return;
         }
-        if (['autoBible','cues'].includes(key)) void this.render();
+        if (['autoBible','cues','notes'].includes(key)) void this.render();
         else this.layout();
       });
       item.setAttribute('aria-pressed', String(this.prefs[key]));
@@ -297,6 +311,7 @@ class Stage extends Component {
   private async render() {
     // Capture before the old DOM is detached, including across rapid view changes.
     if (this.groups) this.resume = this.snapshot(this.watch.read());
+    this.editingNote = false;
     if (this.rendering) this.removeChild(this.rendering);
     const owner = this.rendering = this.addChild(new Component());
     this.prev.disabled = this.next.disabled = true;
@@ -306,6 +321,9 @@ class Stage extends Component {
     owner.register(() => el.remove());
     try {
       const loadScripture = scriptureLoader(this.app, this.file.path, owner);
+      const defs = new Map<string, ReturnType<typeof noteDefs>[number]>();
+      for (const def of noteDefs(this.source)) if (!defs.has(def.id)) defs.set(def.id, def);
+      const seenNotes = new Set<string>();
       for (const chunk of sections(this.source, this.mode)) {
         const group = el.createDiv('sm-section');
         await MarkdownRenderer.render(this.app, chunk, group, this.file.path, owner);
@@ -313,6 +331,7 @@ class Stage extends Component {
         cards(group, this.prefs);
         await loadScripture(group);
         if (this.rendering !== owner) return;
+        this.applyNotes(group, owner, defs, seenNotes);
       }
       const images = Array.from(el.querySelectorAll('img'), img => {
         img.loading = 'eager';
@@ -371,8 +390,150 @@ class Stage extends Component {
     };
   }
 
+  private growNote(area: HTMLTextAreaElement) {
+    const max = Math.max(72, Math.round((this.content?.clientHeight ?? 0) * .45));
+    area.style.height = 'auto';
+    area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
+  }
+
+  private setNoteStatus(id: string, text: string) {
+    for (const box of this.content?.querySelectorAll<HTMLElement>('[data-sm-note]') ?? [])
+      if (box.dataset.smNote === id) {
+        const status = box.querySelector('.sm-note-status');
+        if (status) status.textContent = text;
+      }
+  }
+
+  private applyNotes(group: HTMLElement, owner: Component,
+      defs: Map<string, ReturnType<typeof noteDefs>[number]>, seen: Set<string>) {
+    if (!this.prefs.notes) return;
+    for (const callout of Array.from(group.querySelectorAll<HTMLElement>('.callout[data-callout]'))) {
+      const match = /^notiz-([a-z0-9_-]+)$/i.exec(callout.dataset.callout ?? '');
+      if (!match) continue;
+      const id = match[1].toLowerCase();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const def = defs.get(id);
+      if (!def) continue;
+      const label = def.label;
+      this.noteLabels.set(id, label);
+      if (!this.noteValues.has(id)) {
+        this.noteValues.set(id, def.initial);
+        this.noteSaved.set(id, def.initial);
+      }
+      const box = this.doc.createElement('div');
+      box.className = 'sm-note';
+      box.dataset.smNote = id;
+      const head = this.doc.createElement('div');
+      head.className = 'sm-note-head';
+      const icon = this.doc.createElement('span');
+      icon.className = 'sm-note-icon';
+      setIcon(icon, 'pencil');
+      const title = this.doc.createElement('span');
+      title.className = 'sm-note-title';
+      title.textContent = label;
+      const status = this.doc.createElement('span');
+      status.className = 'sm-note-status';
+      if (this.noteConflicts.has(id)) status.textContent = 'Nicht gespeichert – außerhalb geändert';
+      else if (normalizeNoteValue(this.noteValues.get(id) ?? '') !== this.noteSaved.get(id)) status.textContent = '…';
+      head.append(icon, title, status);
+      const area = this.doc.createElement('textarea');
+      area.className = 'sm-note-input';
+      area.rows = 3;
+      area.value = this.noteValues.get(id) ?? '';
+      area.placeholder = '…';
+      area.setAttribute('aria-label', label);
+      box.append(head, area);
+      owner.registerDomEvent(area, 'focus', () => { this.editingNote = true; });
+      owner.registerDomEvent(area, 'blur', () => {
+        this.editingNote = false;
+        if (!this.noteConflicts.has(id) &&
+            normalizeNoteValue(area.value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
+        if (this.pendingLayout) { this.pendingLayout = false; this.layout(); }
+      });
+      owner.registerDomEvent(area, 'input', () => {
+        this.noteValues.set(id, area.value);
+        this.growNote(area);
+        if (!this.noteConflicts.has(id)) this.scheduleNote(id);
+      });
+      callout.replaceWith(box);
+    }
+  }
+
+  private scheduleNote(id: string) {
+    if (!this.prefs.notes || this.noteConflicts.has(id)) return;
+    this.setNoteStatus(id, '…');
+    const old = this.noteTimers.get(id);
+    if (old !== undefined) this.win.clearTimeout(old);
+    this.noteTimers.set(id, this.win.setTimeout(() => { void this.saveNote(id); }, 600));
+  }
+
+  private saveNote(id: string): Promise<void> {
+    const existing = this.noteSavePromises.get(id);
+    if (existing) return existing;
+    let promise: Promise<void> = Promise.resolve();
+    promise = (async () => {
+      try { await this.persistNote(id); }
+      finally { if (this.noteSavePromises.get(id) === promise) this.noteSavePromises.delete(id); }
+    })();
+    this.noteSavePromises.set(id, promise);
+    return promise;
+  }
+
+  private async persistNote(id: string) {
+    const pending = this.noteTimers.get(id);
+    if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
+    if (!this.prefs.notes || this.noteConflicts.has(id)) return;
+    const value = normalizeNoteValue(this.noteValues.get(id) ?? '');
+    const saved = this.noteSaved.get(id) ?? '';
+    if (value === saved) { this.setNoteStatus(id, ''); return; }
+    let outcome: string = 'missing';
+    try {
+      await this.app.vault.process(this.file, data => {
+        const def = noteDefs(data).find(item => item.id === id);
+        if (!def) { outcome = 'missing'; return data; }
+        if (def.initial !== saved) { outcome = 'conflict'; return data; }
+        outcome = 'saved';
+        return replaceNoteBody(data, id, value) ?? data;
+      });
+    } catch (error) {
+      console.error(error);
+      this.setNoteStatus(id, 'Speichern fehlgeschlagen');
+      return;
+    }
+    if (outcome === 'saved') {
+      this.noteSaved.set(id, value);
+      if (normalizeNoteValue(this.noteValues.get(id) ?? '') !== value) this.scheduleNote(id);
+      else this.setNoteStatus(id, 'Gespeichert');
+      return;
+    }
+    this.noteConflicts.add(id);
+    this.setNoteStatus(id, outcome === 'missing' ?
+      'Nicht gespeichert – Box nicht gefunden' : 'Nicht gespeichert – außerhalb geändert');
+    new Notice(`Stage Mode: Die Notizbox „${this.noteLabels.get(id) ?? id}“ wird nicht gespeichert, weil die Datei anderswo geändert wurde.`);
+  }
+
+  private noteDirty(id: string): boolean {
+    return this.prefs.notes && !this.noteConflicts.has(id) &&
+      normalizeNoteValue(this.noteValues.get(id) ?? '') !== (this.noteSaved.get(id) ?? '');
+  }
+
+  private async flushNotes() {
+    for (const id of Array.from(this.noteValues.keys())) {
+      const pending = this.noteTimers.get(id);
+      if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
+      const existing = this.noteSavePromises.get(id);
+      if (existing) await existing;
+      if (this.noteDirty(id)) await this.saveNote(id);
+    }
+  }
+
   private layout(toggled?: HTMLElement) {
     if (this.closeReader) {
+      this.pendingLayout = true;
+      return;
+    }
+    if (this.editingNote) {
       this.pendingLayout = true;
       return;
     }
@@ -391,6 +552,7 @@ class Stage extends Component {
     this.progress.hidden = !this.prefs.progress;
     this.clock.hidden = !this.prefs.clock;
     this.preview.hidden = !this.prefs.preview && !(this.prefs.biblePreview && el.querySelector('.sm-reading'));
+    for (const area of el.querySelectorAll<HTMLTextAreaElement>('textarea.sm-note-input')) this.growNote(area);
     this.pages = paginate(measure(this.groups, this.prefs.smart), this.mode, el.clientHeight);
     const all = this.pages.flat();
     const anchor = (old && all.find(b => b.el === old.el)) ?? all.find(b => b.key === key);
@@ -537,6 +699,11 @@ class Stage extends Component {
     const scope = new Scope(this.app.scope);
     scope.register(null, null, e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.view && e.view !== this.win)) return;
+      const focused = this.doc.activeElement as HTMLElement | null;
+      if (focused?.matches('textarea')) {
+        if (e.key === 'Escape') { focused.blur(); return false; }
+        return;
+      }
       if (this.closeReader && ['Home','End'].includes(e.key)) this.closeReader();
       if (e.key === 'Enter' && this.closeReader && !this.doc.activeElement?.closest('a,button')) {
         this.closeReader();
@@ -591,7 +758,7 @@ class Stage extends Component {
     });
 
     const controls = 'button,input,textarea,select,video,audio,iframe,canvas,summary';
-    const interactive = 'a,img,.image-embed,.callout,.internal-link,[role="button"]';
+    const interactive = 'a,img,.image-embed,.callout,.internal-link,.sm-note,[role="button"]';
     let swiped = false;
     let preventTouchEnd = false;
     let touchEnded = false;
@@ -617,13 +784,23 @@ class Stage extends Component {
       start = e.isPrimary && e.button === 0 && !target.closest(controls) &&
         (surface || !target.closest(interactive)) ? e : undefined;
     }, true);
+    const fragmentTarget = (anchor: HTMLAnchorElement): HTMLElement | undefined => {
+      if (!this.content) return undefined;
+      try {
+        const id = decodeURIComponent(anchor.getAttribute('href')!.slice(1));
+        return Array.from(this.content.querySelectorAll<HTMLElement>('[id]')).find(el => el.id === id);
+      } catch { return undefined; }
+    };
     // Track swipes before the link lock stops pointerdown on linked images.
+    // Resolving fragment links (footnotes) stay allowed while locked: they only navigate within the manuscript.
     for (const event of ['click','auxclick','mousedown','pointerdown'] as const) {
       this.registerDomEvent(this.frame, event, e => {
-        if (this.locked && this.prefs.links && (e.target as Element).closest('a,.internal-link,.external-link')) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-        }
+        if (!this.locked || !this.prefs.links) return;
+        const link = (e.target as Element).closest('a,.internal-link,.external-link');
+        if (!link) return;
+        if (link.matches('a[href^="#"]') && fragmentTarget(link as HTMLAnchorElement)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
       }, true);
     }
     this.registerDomEvent(this.frame, 'click', e => {
@@ -631,6 +808,23 @@ class Stage extends Component {
       swiped = false;
       e.preventDefault();
       e.stopImmediatePropagation();
+    }, true);
+    // Footnote refs/backrefs point at blocks that may be hidden on another page (display:none),
+    // so the browser's fragment jump silently does nothing. Turn the page first, then scroll.
+    this.registerDomEvent(this.frame, 'click', e => {
+      if (this.closeReader || !this.content) return;
+      const anchor = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!anchor) return;
+      const target = fragmentTarget(anchor);
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const page = this.pages.findIndex(item => item.some(block => block.el === target || block.el.contains(target)));
+      if (page >= 0 && page !== this.index) this.go(page);
+      if (!target.getClientRects().length) return;
+      const delta = target.getBoundingClientRect().top - this.content.getBoundingClientRect().top;
+      if (delta) this.content.scrollTop += delta - 12;
+      this.updateScroll();
     }, true);
     this.registerDomEvent(this.frame, 'click', e => {
       const node = e.target as Element;

@@ -444,6 +444,53 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   border-radius: .45em;
   white-space: nowrap;
 }
+.stage-mode-overlay .stage-mode-content .sm-note {
+  border: 1px solid color-mix(in srgb, var(--sm-muted) 45%, transparent);
+  border-radius: 12px;
+  background: var(--sm-surface);
+  color: var(--sm-ink);
+  padding: .65em .85em;
+  margin: .25em 0;
+  break-inside: avoid;
+}
+.stage-mode-overlay .stage-mode-content .sm-note:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--sm-blue) 55%, transparent);
+  outline-offset: 1px;
+}
+.stage-mode-overlay .sm-note-head {
+  display: flex;
+  align-items: baseline;
+  gap: .45em;
+  font-weight: 700;
+  min-width: 0;
+}
+.stage-mode-overlay .sm-note-head svg { width: 1em; height: 1em; flex: none; align-self: center; }
+.stage-mode-overlay .sm-note-title { min-width: 0; overflow-wrap: anywhere; }
+.stage-mode-overlay .sm-note-status {
+  margin-left: auto;
+  flex: none;
+  font-size: .78em;
+  font-weight: 400;
+  color: var(--sm-muted);
+}
+.stage-mode-overlay .sm-note-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(3em * var(--sm-leading, 1.6));
+  margin-top: .35em;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  resize: none;
+  outline: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
 .stage-mode-overlay.sm-highlight .stage-mode-content .sm-section strong { color:var(--sm-green); }
 .stage-mode-overlay .stage-mode-content :is(.sm-verse,.sm-read) {color:var(--sm-blue);}
 .stage-mode-overlay .stage-mode-content .sm-read {font-weight:700; text-decoration: underline; text-underline-offset:.18em;}

@@ -3,6 +3,9 @@ import { build } from 'esbuild';
 const result = await build({entryPoints:['src/pages.ts'],write:false,format:'esm'});
 const { sections, paginate, measure } = await import('data:text/javascript;base64,' +
   Buffer.from(result.outputFiles[0].contents).toString('base64'));
+const inputsResult = await build({entryPoints:['src/inputs.ts'],write:false,format:'esm'});
+const { noteDefs, normalizeNoteValue, replaceNoteBody } = await import('data:text/javascript;base64,' +
+  Buffer.from(inputsResult.outputFiles[0].contents).toString('base64'));
 
 for (const mode of ['hybrid', 'h2', 'auto', 'hr']) {
   assert.deepEqual(sections('\uFEFF---\r\nduration: 12\r\n---\r\nA\n<!-- page -->\nB', mode).map(s => s.trim()), ['A','B']);
@@ -49,6 +52,66 @@ const visible = {getClientRects: () => [{}], matches: () => false, querySelector
 const measured = measure([[hidden,visible],[hidden,{...visible}]]);
 assert.deepEqual(measured.map(b => b.start), [true,true]);
 assert.notEqual(measured[0].key, measured[1].key);
+const sample = [
+  '---', 'duration: 5', '---',
+  '> [!notiz-Antworten] Fragen',
+  '>',
+  '> Bisher',
+  '>',
+  '> Zweite Zeile',
+  '',
+  'Text',
+  '',
+  '> [!notiz] Statisch',
+  '>',
+  'Fest',
+  '',
+  '```',
+  '> [!notiz-geheim] Nein',
+  '```',
+  '',
+  '%%',
+  '> [!notiz-kommentar] Nein',
+  '%%',
+  '',
+  '> [!notiz-ideen+]',
+  '> Idee'
+].join('\n');
+assert.deepEqual(noteDefs(sample).map(d => [d.id, d.label, d.initial]),
+  [['antworten', 'Fragen', 'Bisher\n\nZweite Zeile'], ['ideen', 'Notizen', 'Idee']]);
+assert.equal(normalizeNoteValue('\n\n a \n\n'), ' a ');
+const replaced = replaceNoteBody(sample, 'ANTWORTEN', 'Neu\n\n> Zitat\n');
+assert.equal(replaced, [
+  '---', 'duration: 5', '---',
+  '> [!notiz-Antworten] Fragen',
+  '> Neu',
+  '>',
+  '> > Zitat',
+  '',
+  'Text',
+  '',
+  '> [!notiz] Statisch',
+  '>',
+  'Fest',
+  '',
+  '```',
+  '> [!notiz-geheim] Nein',
+  '```',
+  '',
+  '%%',
+  '> [!notiz-kommentar] Nein',
+  '%%',
+  '',
+  '> [!notiz-ideen+]',
+  '> Idee'
+].join('\n'));
+assert.equal(noteDefs(replaced)[0].initial, 'Neu\n\n> Zitat');
+assert.equal(replaceNoteBody(sample, 'fehlt', 'x'), null);
+assert.ok(replaceNoteBody(sample, 'ideen', '').endsWith('> [!notiz-ideen+]'));
+const crlf = '> [!notiz-a] A\r\n> alt\r\n\r\nText';
+assert.equal(noteDefs(crlf)[0].initial, 'alt');
+assert.deepEqual(noteDefs('---\r\n> [!notiz-fm] Nein\r\n---\r\n> [!notiz-a] A\r\n> x').map(d => [d.id, d.initial]), [['a', 'x']]);
+assert.equal(replaceNoteBody(crlf, 'a', 'neu'), '> [!notiz-a] A\r\n> neu\r\n\r\nText');
 console.log('Page tests passed');
 
 const items = [{top:0,height:60},{top:60,height:30,list:1},{top:90,height:30,list:1}];

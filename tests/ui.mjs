@@ -28,7 +28,7 @@ function setup() {
   class Plugin extends Component {
     app = {metadataCache:{getFileCache:()=>({})},vault:{getName:()=>'UI'},
       workspace:{getActiveViewOfType:()=>({file:{path:'Talk.md'},containerEl:document.body,editor:{getValue:()=>'Test'}})},
-      keymap:{pushScope(){},popScope(){}}};
+      keymap:{pushScope(s){window.stageScope=s},popScope(){}}};
     loadData(){return {history:true,preview:true,practice:true,plan:true,outline:true,view:'Disposition'}}
     addCommand(c){window.openStage=c.callback}
     addSettingTab(tab){this.settings=tab}
@@ -41,7 +41,7 @@ function setup() {
     close(){this.containerEl.remove()}
   }
   window.require = () => ({Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{},Notice:class{},
-    Scope:class{register(){}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
+    Scope:class{constructor(){this.callbacks=[]}register(a,b,f){this.callbacks.push(f)}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
     MarkdownRenderer:{render:(_,__,el)=>{if(el.matches('.sm-verse-text')) {el.createEl('p',{text:__});return} el.innerHTML=window.fixture || `
       <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
       <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
@@ -360,6 +360,75 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-expand,.sm-collapsed').count(),0);
     assert.equal(await page.evaluate(()=>plugin.stage.index),0);
     await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      window.noteSource=[
+        '## A','',
+        '> [!notiz-antworten] Fragen','>','> Bisher','',
+        'Text','',
+        '> [!notiz-antworten] Duplikat','>','> Duplikattext','',
+        '> [!notiz] Statisch','>','> Fest'
+      ].join('\n');
+      const callout=(type,title,text)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><p>${text}</p></div></div>`;
+      window.fixture='<h2>A</h2>'+callout('notiz-antworten','Fragen','Bisher')+'<p>Text</p>'+
+        callout('notiz-antworten','Duplikat','Duplikattext')+callout('notiz','Statisch','Fest');
+      plugin.app.vault.process=async(file,fn)=>{window.noteSource=fn(window.noteSource);return window.noteSource};
+      plugin.app.workspace.getActiveViewOfType=()=>({file:{path:'Talk.md'},containerEl:document.body,editor:{getValue:()=>window.noteSource}});
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{notes:true,preview:false}}});
+      plugin.settings.prefs.notes=true;
+      openStage();
+    });
+    await check();
+    assert.equal(await page.locator('textarea.sm-note-input').count(),1);
+    assert.equal(await page.locator('textarea.sm-note-input').inputValue(),'Bisher');
+    assert.equal(await page.locator('.callout[data-callout="notiz-antworten"]').count(),1);
+    assert.equal(await page.locator('.callout[data-callout="notiz"]').count(),1);
+    const noteBox=page.locator('.sm-note');
+    const beforeHeight=(await noteBox.boundingBox()).height;
+    await page.locator('textarea.sm-note-input').fill(Array.from({length:12},(_,i)=>'Zeile '+(i+1)).join('\n'));
+    assert.ok((await noteBox.boundingBox()).height>beforeHeight+20);
+    await page.waitForFunction(()=>window.noteSource.includes('> Zeile 12'),undefined,{timeout:4000});
+    await page.locator('textarea.sm-note-input').fill('Antwort\n\n> Zitat');
+    await page.waitForFunction(()=>window.noteSource.includes('> > Zitat'),undefined,{timeout:4000});
+    assert.equal(await page.evaluate(()=>window.noteSource),[
+      '## A','',
+      '> [!notiz-antworten] Fragen','> Antwort','>','> > Zitat','',
+      'Text','',
+      '> [!notiz-antworten] Duplikat','>','> Duplikattext','',
+      '> [!notiz] Statisch','>','> Fest'
+    ].join('\n'));
+    await page.evaluate(async()=>plugin.stage.render());
+    await check();
+    assert.equal(await page.locator('textarea.sm-note-input').inputValue(),'Antwort\n\n> Zitat');
+    await page.locator('textarea.sm-note-input').focus();
+    await page.evaluate(()=>{
+      const s=plugin.stage, cb=window.stageScope.callbacks[0], before=s.index;
+      if(cb({key:'ArrowLeft',view:window})!==undefined) throw Error('ArrowLeft intercepted');
+      if(cb({key:' ',view:window})!==undefined) throw Error('Space intercepted');
+      if(s.index!==before) throw Error('Page turned while editing');
+      if(cb({key:'Escape',view:window})!==false) throw Error('Escape not consumed');
+      if(document.activeElement?.matches('textarea')) throw Error('Escape did not blur');
+    });
+    await page.locator('textarea.sm-note-input').blur();
+    await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      window.fixture='<h2>A</h2><p>Text<sup id="fnref-1" class="footnote-ref"><a href="#fn-1" aria-label="Footnote 1">1</a></sup></p>'+
+        '<h2>B</h2><p>Ende</p><div class="footnotes"><hr><ol><li id="fn-1"><p>Die Definition<a href="#fnref-1" class="footnote-backref">↩</a></p></li></ol></div>';
+      plugin.app.workspace.getActiveViewOfType=()=>({file:{path:'Talk.md'},containerEl:document.body,editor:{getValue:()=>'## A\n\nText[^1]\n\n## B\n\nEnde\n\n[^1]: Die Definition\n'}});
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{preview:false}}});
+      openStage();
+    });
+    await check();
+    assert.equal(await page.evaluate(()=>plugin.stage.index),0);
+    await page.locator('.footnote-ref a').click();
+    assert.equal(await page.evaluate(()=>plugin.stage.index),1);
+    assert.ok(await page.locator('.footnotes li').isVisible());
+    assert.equal(await page.evaluate(()=>location.hash),'');
+    await page.locator('.footnote-backref').click();
+    assert.equal(await page.evaluate(()=>plugin.stage.index),0);
+    await page.evaluate(()=>plugin.stage.lock(true));
+    await page.locator('.footnote-ref a').click();
+    assert.equal(await page.evaluate(()=>plugin.stage.index),1);
+    await page.evaluate(()=>{plugin.stage.lock(false);plugin.close()});
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, manuscript-only cards and lock passed');
   } finally {await browser.close()}

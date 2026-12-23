@@ -1,6 +1,6 @@
 # Stage Mode für Obsidian
 
-Stage Mode zeigt deine Markdown-Notiz als blätterbares Vortragsmanuskript mit Gliederung und Timer. Die Notiz bleibt unverändert.
+Stage Mode zeigt deine Markdown-Notiz als blätterbares Vortragsmanuskript mit Gliederung und Timer. Die Notiz bleibt unverändert, außer dem Text, den du in Notizboxen eingibst.
 
 ## Einen Vortrag starten
 
@@ -100,6 +100,18 @@ Unter **Einstellungen → Stage Mode → Sync Engine pausieren** kannst du den A
 
 **Aa → Sperren** schützt standardmäßig Einstellungen, Links, Timer-Reset und Beenden. Zum Entsperren oben links auf das Schloss tippen. Hat die Sperre keinen Einfluss auf die Darstellung, findest du **Entsperren** im Aa-Menü. Blättern, Gliederung und Start/Pause bleiben verfügbar.
 
+### Notizboxen
+
+Mit einer eigenen Callout-Zeile legst du fest, wo du im Vortrag schreiben kannst. Die ID muss innerhalb der Notiz eindeutig sein und bleibt beim Umbenennen des Titels gleich. Ein einfaches `[!notiz]` ohne ID bleibt ein normaler Callout.
+
+```markdown
+> [!notiz-antworten] Fragen aus dem Publikum
+>
+> Bisherige Notiz …
+```
+
+In Stage Mode beginnt jede Notizbox mit drei Zeilen und wächst beim Schreiben mit, höchstens bis zu knapp der halben Seitenhöhe; danach scrollt sie innen. Pfeiltasten, Leertaste und Eingabe bearbeiten den Text, Esc verlässt zuerst das Feld. Die Sperre lässt Notizboxen beschreibbar. Deine Eingabe wird nach einer kurzen Pause nur in diesem Kasten in die Notiz zurückgespeichert; im Kasten erscheint »Gespeichert«. Falls die Datei woanders geändert wurde, speichert Stage Mode diese Box nicht mehr und zeigt das an. »Notizboxen« lässt sich unter **Aa → Optionen für diese Sitzung** abschalten; dann erscheinen die Kästen als normale Callouts.
+
 ### Einstellungen pro Notiz
 
 Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben. Fehlende oder ungültige Optionen stammen aus den Plugin-Einstellungen. Die Verlaufsspeicherung ist aus Datenschutzgründen ausschließlich dort einstellbar. Bei Wiederaufnahme innerhalb von fünf Minuten bleiben Position und Timer auch nach Änderungen der Plugin-Einstellungen erhalten. Sitzungsoptionen gelten weiter, solange der jeweilige Wert aus Vault und Notiz gleich bleibt.
@@ -111,6 +123,7 @@ Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben
 | `bibleZoom`, `biblePreview` | Leseansicht und Ankündigung der nächsten Lesestelle (beide standardmäßig an) |
 | `autoBible`, `cues`, `highlight` | Automatische Erkennung im Fließtext, Regie, farbige Kernaussagen |
 | `smart`, `awake` | Umbrüche, Bildschirm wach halten |
+| `notes` | Notizboxen erlauben und Eingaben in die Notiz speichern |
 | `lock` | Gesperrt starten |
 | `appearance`, `links`, `reset`, `exit` | Schutz der jeweiligen Funktion bei aktiver Sperre |
 
@@ -171,9 +184,11 @@ Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schli
 
 Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.js` und `styles.css` in den Ordner `.obsidian/plugins/stage-mode/` deines Vaults. Aktiviere **Stage Mode** anschließend in Obsidian unter **Community-Plugins**. Nach einem Update lade das Plugin neu.
 
+**Umfassender Funktionstest:** Die Datei [`examples/stage-mode-feature-test.md`](examples/stage-mode-feature-test.md) führt durch alle Funktionen — Timer, Navigation, Seitenumbrüche, Darstellung, Gliederung, Bibelkarten, Regiehinweise, Callouts/Links/Medien, Notizboxen, Sperre und Wiederaufnahme. Kopiere sie in deinen Vault (z. B. nach `_Inbox`), öffne sie in Stage Mode und arbeite die Seiten der Reihe nach durch. Die eingebetteten Beispiele (Psalm-Kapitelnotiz, Bild) musst du ggf. durch Dateien aus deinem Vault ersetzen.
+
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.5.5.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.2.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 

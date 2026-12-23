@@ -5,6 +5,7 @@ export const switches = {
   biblePreview: ['Nächste Lesestelle ankündigen', 'Die erste Lesestelle der nächsten Seite am unteren Rand anzeigen.'],
   autoBible: ['Bibelstellen automatisch erkennen', 'Deutsche Buchnamen mit Kapitel und Vers markieren, „Lies …“ besonders betonen.'],
   cues: ['Regiehinweise', 'Einträge wie [Pause], [Bild 1] und [Warten] hervorheben.'],
+  notes: ['Notizboxen', 'Eingaben in [!notiz-id]-Kästen erlauben und in der Notiz speichern.'],
   smart: ['Zusammenhängende Karten', 'Kurze Listen und Regiehinweise beim Blättern zusammenhalten.'],
   preview: ['Nächste Zeile', 'Am unteren Rand den Anfang der nächsten Seite zeigen.'],
   pauseSync: ['Sync Engine pausieren', 'Nur bei Leerlauf für die Dauer des Vortrags entladen und anschließend neu laden. Laufende Abgleiche bleiben aktiv.'],
@@ -19,7 +20,7 @@ export const switches = {
   lock: ['Gesperrt starten', 'Links, Einstellungen, Zurücksetzen und Beenden bis zum Entsperren schützen.']
 };
 export type Options = Record<keyof typeof switches, boolean> & { warning: number };
-export const defaults: Options = { bibleZoom:true, biblePreview:true, cues:true, smart:true,
+export const defaults: Options = { bibleZoom:true, biblePreview:true, cues:true, notes:true, smart:true,
   pauseSync:false, warning:120, awake:true, appearance:true, autoBible:false, progress:true, clock:true, highlight:true, links:true, reset:true, exit:true, preview:false, lock:false };
 
 export const keys = Object.keys(switches) as (keyof typeof switches)[];
@@ -62,6 +63,8 @@ export class StageSettings extends PluginSettingTab {
     });
     heading('Bibel und Regie');
     toggles('autoBible', 'bibleZoom', 'biblePreview', 'cues');
+    heading('Notizen');
+    toggles('notes');
     heading('Sperre');
     toggles('lock', 'appearance', 'links', 'reset', 'exit');
     heading('Integration');
