@@ -382,10 +382,22 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.callout[data-callout="notiz"]').count(),1);
     const noteBox=page.locator('.sm-note');
     const beforeHeight=(await noteBox.boundingBox()).height;
+    const inputStyle=await page.locator('textarea.sm-note-input').evaluate(el=>{
+      const style=getComputedStyle(el);
+      return {
+        appearance:style.getPropertyValue('appearance'),
+        webkitAppearance:style.getPropertyValue('-webkit-appearance'),
+        borderRadius:style.borderRadius
+      };
+    });
+    assert.equal(inputStyle.appearance,'none');
+    assert.equal(inputStyle.webkitAppearance,'none');
+    assert.equal(inputStyle.borderRadius,'0px');
     await page.locator('textarea.sm-note-input').fill(Array.from({length:12},(_,i)=>'Zeile '+(i+1)).join('\n'));
     assert.ok((await noteBox.boundingBox()).height>beforeHeight+20);
     await page.waitForFunction(()=>window.noteSource.includes('> Zeile 12'),undefined,{timeout:4000});
     await page.locator('textarea.sm-note-input').fill('Antwort\n\n> Zitat');
+    assert.ok(await page.locator('textarea.sm-note-input').evaluate(el=>el.scrollHeight<=el.clientHeight));
     await page.waitForFunction(()=>window.noteSource.includes('> > Zitat'),undefined,{timeout:4000});
     assert.equal(await page.evaluate(()=>window.noteSource),[
       '## A','',
