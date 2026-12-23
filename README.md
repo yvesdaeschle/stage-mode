@@ -2,6 +2,18 @@
 
 Stage Mode zeigt deine Markdown-Notiz als blätterbares Vortragsmanuskript mit Gliederung und Timer. Die Notiz bleibt unverändert, außer dem Text, den du in Notizboxen eingibst.
 
+## Vorschau
+
+Die Screenshots zeigen die erste Seite der Testnotiz [`examples/stage-mode-feature-test.md`](examples/stage-mode-feature-test.md).
+
+### Desktop
+
+![Stage Mode mit der Testnotiz auf dem Desktop](assets/screenshots/stage-mode-desktop.png)
+
+### Mobiles Menü
+
+![Stage Mode-Menü auf einem Smartphone](assets/screenshots/stage-mode-mobile-menu.png)
+
 ## Einen Vortrag starten
 
 1. Öffne deine Notiz und wähle in der Befehlspalette **Stage Mode: Stage Mode öffnen**. Alternativ klickst du auf das Präsentationssymbol in der Seitenleiste. Ohne geöffnete Markdown-Notiz erscheint ein Hinweis. Auf dem Handy öffnet Stage Mode die Notiz im Vollbild und blendet Obsidians untere Navigation aus; beim Beenden wird sie wiederhergestellt.
