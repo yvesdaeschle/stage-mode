@@ -345,6 +345,15 @@ for(const engine of [webkit,chromium]) {
       assert.equal(await page.evaluate(()=>plugin.stage.index),index);
       assert.equal(await page.evaluate(()=>location.hash),'');
     }
+    await page.evaluate(()=>{
+      const el=plugin.stage.content;
+      for(const [type,x] of [['pointerdown',10],['pointerup',10]])
+        el.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:1,clientX:x}));
+      const click=new MouseEvent('click',{bubbles:true,cancelable:true,detail:1});
+      window.tapClickPrevented=!el.dispatchEvent(click);
+    });
+    assert.equal(await page.evaluate(()=>plugin.stage.index),0);
+    assert.equal(await page.evaluate(()=>window.tapClickPrevented),true);
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       const files = {

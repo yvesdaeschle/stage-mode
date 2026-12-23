@@ -803,7 +803,11 @@ class Stage extends Component {
       } else if (!this.closeReader && !(first.target as Element).closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
         const rect = this.frame.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width;
-        if (x <= .2 || x >= .8) return this.step(x <= .2 ? -1 : 1);
+        if (x <= .2 || x >= .8) {
+          // Consume the synthetic click so iOS does not briefly reveal native controls.
+          swiped = true;
+          return this.step(x <= .2 ? -1 : 1);
+        }
         this.cancelExit();
         this.zen.hidden = !this.zen.hidden;
         this.idle();
