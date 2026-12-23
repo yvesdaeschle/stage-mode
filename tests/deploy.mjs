@@ -78,7 +78,27 @@ elif test -f fail; then echo 'failed'; else echo 'Reloaded: stage-mode'; fi
     for (let i=0;i<40 && read('First')!=='/* watch */';i++) await sleep(100);
     assert.equal(read('First'),'/* watch */');
   }
-  console.log('Deployment tests passed');
+  // A failed package must leave the previous installer and all backups intact.
+  for (const f of ['package-plugin.mjs','package.json','package-lock.json']) cpSync(f,path(f));
+  const pack = () => spawnSync(process.execPath,['package-plugin.mjs'],{cwd:root,encoding:'utf8'});
+  const release = name => path('releases',name);
+  const oldZip = 'stage-mode-1.0.0.zip';
+  const keep = ['stage-mode-10.0.0.zip','archive.zip','stage-mode-1.0.0-backup.zip'];
+  for (const name of [oldZip,...keep]) writeFileSync(release(name),'original');
+  const backups = readdirSync(path('releases'),{recursive:true}).sort();
+  const lock = JSON.parse(readFileSync(path('package-lock.json'),'utf8'));
+  lock.packages[''].version='0.0.0';
+  writeFileSync(path('package-lock.json'),JSON.stringify(lock));
+  assert.notEqual(pack().status,0);
+  assert.deepEqual(readdirSync(path('releases'),{recursive:true}).sort(),backups);
+  cpSync('package-lock.json',path('package-lock.json'));
+  const result = pack();
+  assert.equal(result.status,0,result.stderr);
+  const current = 'stage-mode-'+JSON.parse(manifest).version+'.zip';
+  assert.deepEqual(readdirSync(path('releases'),{recursive:true}).sort(),
+    [...backups.filter(name=>name!==oldZip),current].sort());
+  for (const name of keep) assert.equal(readFileSync(release(name),'utf8'),'original');
+  console.log('Deployment and packaging tests passed');
 } finally {
   watcher?.kill();
   rmSync(root,{recursive:true,force:true});

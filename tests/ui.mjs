@@ -275,6 +275,15 @@ for(const engine of [webkit,chromium]) {
         if(s.content.querySelector('.sm-target')?.textContent!==title)throw Error('Skipped heading '+title);
       }
       if(!s.jump.disabled)throw Error('Jump past final heading');
+      group.innerHTML='<p>Einleitung</p><h2>A</h2><p>Text</p><h2>B</h2>';
+      s.groups=[Array.from(group.children)];
+      s.mode='h2';
+      s.layout();
+      s.go(0);
+      s.jump.click();
+      if(s.index!==1)throw Error('Skipped first main point after introduction');
+      s.jump.click();
+      if(s.index!==2)throw Error('Skipped second main point');
     });
     await page.evaluate(()=>plugin.stage.render());
     await check();
@@ -323,7 +332,11 @@ for(const engine of [webkit,chromium]) {
       assert.ok(await page.locator('.callout-content').isVisible());
       assert.equal(await page.locator('.callout-content').evaluate(el=>getComputedStyle(el).color),ink);
     }
-    for (const [target,dx,index] of [['.callout-content',-100,1],['img',100,0]]) {
+    for (const [target,dx,index,locked] of [
+      ['.callout-content',-100,1,false],['img',100,0,false],
+      ['.callout-content',-100,1,true],['img',100,0,true]
+    ]) {
+      await page.evaluate(locked=>plugin.stage.lock(locked),locked);
       await page.locator(target).evaluate((el,dx)=>{
         for(const [type,x] of [['pointerdown',150],['pointerup',150+dx]])
           el.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:1,clientX:x}));
@@ -336,13 +349,18 @@ for(const engine of [webkit,chromium]) {
     await page.evaluate(()=>{
       const files = {
         'Psalm 77':'###### 11\nElf\n###### 12\nZwölf\n###### 13\nDreizehn\n###### 14\nVierzehn',
-        '1. Mose 49':'###### 33\nEnde',
-        '1. Mose 50':'###### 1\nAnfang\n###### 2\nWeiter'
+        'A/1. Mose 49':'###### 33\nEnde',
+        'A/1. Mose 50':'###### 1\nAnfang\n###### 2\nWeiter',
+        'Judas':'###### 3\nDrei\n##### א (Aleph)\nFortsetzung\n###### 4\nVier',
+        '1. Mose 50':'###### 1\nFalsche Ausgabe'
       };
-      plugin.app.metadataCache.getFirstLinkpathDest=path=>files[path] && {path};
-      plugin.app.vault.cachedRead=async file=>files[file.path];
+      plugin.app.metadataCache.getFirstLinkpathDest=path=>{
+        if(path==='1. Mose 49') path='A/1. Mose 49';
+        return files[path] && {path:path+'.md'};
+      };
+      plugin.app.vault.cachedRead=async file=>files[file.path.slice(0,-3)];
       plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{view:'Disposition',preview:false,clock:false}}});
-      const card=(type,src,title=type)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><span class="internal-embed" src="${src}"></span></div></div>`;
+      window.card=(type,src,title=type)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><span class="internal-embed" src="${src}"></span></div></div>`;
       window.fixture='<h2>A</h2>'+card('bibel','Psalm 77#11-12, 14')+'<h2>B</h2>'+card('lesen','1Mo 49:33-50:2')+card('bibel','Psalm 77#11','Eigener Titel');
       openStage();
     });
@@ -352,6 +370,12 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-verse-row:visible').count(),0);
     await page.locator('.sm-expand').first().click();
     assert.deepEqual(await page.locator('.sm-verse-text:visible').allTextContents(),['Elf','Zwölf','Vierzehn']);
+    await menu();
+    await label('Bibelstellen durch Tippen vergrößern');
+    assert.equal(await page.locator('.sm-zoom').count(),0);
+    await label('Bibelstellen durch Tippen vergrößern');
+    await menu();
+    assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
     await page.locator('.sm-zoom').first().click();
     assert.ok(await page.locator('.sm-reader').isVisible());
     assert.ok(await page.locator('.sm-clock').isVisible());
@@ -366,6 +390,33 @@ for(const engine of [webkit,chromium]) {
     assert.deepEqual(await page.locator('.sm-verse-text:visible').allTextContents(),['Ende','Anfang','Weiter']);
     assert.equal(await page.locator('.sm-preview').textContent(),'');
     await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      window.fixture=card('lesen','Judas#3-4')+card('bibel','Psalm 77#11,14');
+      openStage();
+    });
+    await check();
+    assert.deepEqual(await page.locator('.sm-zoom .callout-title-inner').allTextContents(),['Judas 3–4','Psalm 77:11, 14']);
+    assert.deepEqual(await page.locator('.sm-verse-text').allTextContents(),['Drei\nFortsetzung','Vier','Elf','Vierzehn']);
+    await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      window.fixture='<div style="height:300px"><strong>Einleitung</strong></div>'+card('bibel','Psalm 77#11-14');
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'auto',stage:{view:'Disposition'}}});
+      openStage();
+    });
+    await check();
+    await page.evaluate(()=>{
+      const s=plugin.stage;
+      s.content.style.height='450px';
+      s.layout();
+      s.go(0);
+    });
+    await page.locator('.sm-expand').click();
+    assert.equal(await page.locator('.sm-verse-row:visible').count(),4);
+    assert.equal(await page.evaluate(()=>plugin.stage.index),1);
+    await page.locator('.sm-expand').click();
+    assert.equal(await page.evaluate(()=>plugin.stage.index),0);
+    await page.evaluate(()=>plugin.close());
+    assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, cards, lock, rehearsal and history passed');
   } finally {await browser.close()}
 }

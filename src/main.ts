@@ -1,6 +1,6 @@
 import { scriptureLoader } from './scripture';
 import { pauseSync } from './sync';
-import { cards } from './cards';
+import { cards, setBibleZoom } from './cards';
 import { keys, options, Options, StageSettings, switches, views } from './options';
 import { Ledger, Part, part, Result, schedule, time } from './talk';
 import { report } from './report';
@@ -302,7 +302,11 @@ class Stage extends Component {
         if (['appearance','links','reset','exit'].includes(key)) return;
         if (key === 'progress') { this.progress.hidden = !this.prefs.progress; return; }
         if (key === 'clock') { this.clock.hidden = !this.prefs.clock && !this.rehearsing; return; }
-        if (['bibleZoom','autoBible','cues'].includes(key)) void this.render();
+        if (key === 'bibleZoom') {
+          if (this.content) setBibleZoom(this.content, this.prefs.bibleZoom);
+          return;
+        }
+        if (['autoBible','cues'].includes(key)) void this.render();
         else this.layout();
       });
       item.setAttribute('aria-pressed', String(this.prefs[key]));
@@ -423,7 +427,7 @@ class Stage extends Component {
         const group = el.createDiv('sm-section');
         await MarkdownRenderer.render(this.app, chunk, group, this.file.path, owner);
         if (this.rendering !== owner) return;
-        cards(group, this.prefs, () => this.layout());
+        cards(group, this.prefs, anchor => this.layout(anchor));
         await loadScripture(group);
         if (this.rendering !== owner) return;
       }
@@ -455,7 +459,7 @@ class Stage extends Component {
 
   private readCard(card: HTMLElement) {
     const content = this.content;
-    if (!content || this.closeReader) return;
+    if (!content || this.closeReader || !content.contains(card)) return;
     this.cancelExit();
     this.zen.hidden = true;
     const scroll = content.scrollTop;
@@ -484,7 +488,7 @@ class Stage extends Component {
     };
   }
 
-  private layout() {
+  private layout(toggled?: HTMLElement) {
     if (this.closeReader) {
       this.pendingLayout = true;
       return;
@@ -537,9 +541,9 @@ class Stage extends Component {
       if (sections[0]?.seconds) entry.createSpan({ text: time(sections[0].seconds), cls:'sm-budget' });
     });
     this.jump = undefined;
-    if (this.prefs.outline && this.parts.length > 1) {
+    if (this.prefs.outline && (this.parts.length > 1 || this.parts[0].page > 0)) {
       this.jump = button(this.drawer, 'Nächster Hauptpunkt', () => {
-        const index = this.ledger.index + 1;
+        const index = this.nextSection();
         const next = this.parts[index];
         if (!next) return;
         this.go(next.page, 0, index);
@@ -553,14 +557,26 @@ class Stage extends Component {
     }).addClass('sm-exit');
     const last = this.pages.length - 1;
     const fallback = hadPages ? Math.round(ratio * last) : Math.min(saved.index, last);
-    const pageIndex = anchor ? this.pages.findIndex(page => page.includes(anchor)) : fallback;
+    // An expanded card can move to a new page. Keep the tapped control in view.
+    const moved = toggled ? this.pages.findIndex(page => page.some(b => b.el.contains(toggled))) : -1;
+    const pageIndex = moved >= 0 ? moved : anchor ? this.pages.findIndex(page => page.includes(anchor)) : fallback;
     const target = marked ? this.headings.indexOf(marked) : -1;
     this.go(pageIndex, 0, this.parts[target]?.page === pageIndex ? target : undefined);
-    if (anchor) {
-      el.scrollTop = anchor.el.getBoundingClientRect().top - el.getBoundingClientRect().top + saved.scroll;
+    if (anchor && this.pages[pageIndex].includes(anchor)) {
+      el.scrollTop += anchor.el.getBoundingClientRect().top - el.getBoundingClientRect().top + saved.scroll;
+      this.updateScroll();
+    }
+    if (moved >= 0 && toggled) {
+      const offset = toggled.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      if (offset < 0 || offset >= el.clientHeight) el.scrollTop += offset;
       this.updateScroll();
     }
     el.style.visibility = '';
+  }
+
+  private nextSection() {
+    // Introductory pages count towards the first budget, but precede its heading.
+    return this.index < this.parts[0].page ? 0 : this.ledger.index + 1;
   }
 
   private excerpt(block: Block) {
@@ -583,12 +599,12 @@ class Stage extends Component {
     if (target !== undefined && target !== first) {
       this.marked = this.headings[target];
       this.marked.classList.add('sm-target');
-      this.content.scrollTop = this.marked.getBoundingClientRect().top - this.content.getBoundingClientRect().top;
+      this.content.scrollTop += this.marked.getBoundingClientRect().top - this.content.getBoundingClientRect().top;
     }
     const elapsed = this.watch.read().elapsed;
     this.ledger.move(section, elapsed);
     this.tick(elapsed);
-    if (this.jump) this.jump.disabled = section + 1 >= this.parts.length;
+    if (this.jump) this.jump.disabled = this.nextSection() >= this.parts.length;
     const next = this.pages[i + 1];
     const reading = this.prefs.biblePreview && next?.map(({el}) =>
       el.matches('.sm-reading') ? el : el.querySelector('.sm-reading')).find(Boolean);
@@ -690,7 +706,7 @@ class Stage extends Component {
         this.closeReader();
         return false;
       }
-      if (e.key === 'Enter' && this.doc.activeElement?.matches('.sm-zoom')) {
+      if (!this.active && e.key === 'Enter' && this.doc.activeElement?.matches('.sm-zoom')) {
         this.readCard(this.doc.activeElement.closest<HTMLElement>('.sm-bible')!);
         return false;
       }
@@ -724,14 +740,6 @@ class Stage extends Component {
     for (const type of ['touchstart', 'touchmove', 'touchend'] as const)
       this.registerDomEvent(this.root, type, e => e.stopPropagation(), { passive: true });
 
-    for (const event of ['click','auxclick','mousedown','pointerdown'] as const) {
-      this.registerDomEvent(this.frame, event, e => {
-        if (this.locked && this.prefs.links && (e.target as Element).closest('a,.internal-link,.external-link')) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-        }
-      }, true);
-    }
     this.registerDomEvent(this.root, 'click', e => {
       this.idle();
       const node = e.target as Element;
@@ -758,6 +766,15 @@ class Stage extends Component {
       start = e.isPrimary && e.button === 0 && !target.closest(controls) &&
         (surface || !target.closest(interactive)) ? e : undefined;
     }, true);
+    // Track swipes before the link lock stops pointerdown on linked images.
+    for (const event of ['click','auxclick','mousedown','pointerdown'] as const) {
+      this.registerDomEvent(this.frame, event, e => {
+        if (this.locked && this.prefs.links && (e.target as Element).closest('a,.internal-link,.external-link')) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      }, true);
+    }
     this.registerDomEvent(this.frame, 'click', e => {
       if (!swiped || !e.detail) return;
       swiped = false;
@@ -766,7 +783,7 @@ class Stage extends Component {
     }, true);
     this.registerDomEvent(this.frame, 'click', e => {
       const node = e.target as Element;
-      if (node.closest('a,button,input,video,audio,.internal-link')) return;
+      if (node.closest(controls) || node.closest('a,.internal-link,.external-link')) return;
       const title = node.closest('.sm-zoom');
       if (!this.closeReader && !title) return;
       e.stopPropagation();

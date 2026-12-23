@@ -35,7 +35,20 @@ function decorate(node: HTMLElement, pattern: RegExp) {
   }
 }
 
-export function cards(group: HTMLElement, prefs: Options, layout: () => void) {
+export function setBibleZoom(container: HTMLElement, enabled: boolean) {
+  for (const title of container.querySelectorAll<HTMLElement>('.sm-bible > .callout-title')) {
+    title.classList.toggle('sm-zoom', enabled);
+    if (enabled) {
+      title.tabIndex = 0;
+      title.title = 'Leseansicht öffnen';
+    } else {
+      title.removeAttribute('tabindex');
+      title.removeAttribute('title');
+    }
+  }
+}
+
+export function cards(group: HTMLElement, prefs: Options, layout: (anchor: HTMLElement) => void) {
   if (prefs.cues) decorate(group, cue);
   if (prefs.autoBible) decorate(group, bible);
   group.querySelectorAll<HTMLElement>('.callout:is([data-callout="bibel"],[data-callout="lesen"])').forEach(el => {
@@ -59,7 +72,7 @@ export function cards(group: HTMLElement, prefs: Options, layout: () => void) {
         const folded = el.classList.toggle('sm-collapsed');
         fold.textContent = folded ? '+' : '−';
         fold.setAttribute('aria-expanded', String(!folded));
-        layout();
+        layout(el);
       });
       fold.addEventListener('click', event => event.stopPropagation());
       fold.classList.add('sm-expand');
@@ -67,12 +80,8 @@ export function cards(group: HTMLElement, prefs: Options, layout: () => void) {
       fold.setAttribute('aria-expanded', 'false');
       el.classList.add('sm-collapsed');
     }
-    if (prefs.bibleZoom) {
-      title.classList.add('sm-zoom');
-      title.tabIndex = 0;
-      title.title = 'Leseansicht öffnen';
-    }
   });
+  if (prefs.bibleZoom) setBibleZoom(group, true);
   if (prefs.view === 'Manuskript') return;
   let hidden: HTMLElement[] = [];
   for (const node of Array.from(group.children) as HTMLElement[]) {
@@ -92,7 +101,7 @@ export function cards(group: HTMLElement, prefs: Options, layout: () => void) {
         toggle.setAttribute('aria-expanded', String(open));
         toggle.textContent = (summary || 'Details') + (open ? ' −' : ' +');
         targets.forEach(el => el.classList.toggle('sm-folded', !open));
-        layout();
+        layout(toggle);
       });
       toggle.addClass('sm-details');
       toggle.textContent += ' +';

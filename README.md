@@ -89,7 +89,7 @@ Alle Callout-Typen bleiben in allen drei Ansichten sichtbar. Die optionale autom
 - Tippe auf die Titelzeile für größere Schrift und eine sichtbare Uhr. Tippe erneut in die Leseansicht oder drücke Esc, um zur bisherigen Position zurückzukehren. Horizontales Wischen wechselt die Seite.
 - Am unteren Rand erscheint die erste Lesestelle der nächsten Seite. Sie hat Vorrang vor „Nächste Zeile“. Beide Vorschauen lassen sich unabhängig schalten.
 
-Stage Mode liest lokale Kapitelnotizen mit nummerierten Überschriften wie `###### 11`. Einzelverse, mehrere Einbettungen, Listen, Bereiche und Kapitelwechsel funktionieren ohne zusätzliches Plugin. Verwende den Dateinamen des Kapitels, bei Bedarf mit Ordnerpfad. Auch Kurzformen wie `![[1Mo 49:33-50:2]]` werden erkannt. Für Kapitelwechsel müssen die Kapitel im selben Ordner gleich benannt sein.
+Stage Mode liest lokale Kapitelnotizen mit nummerierten Überschriften wie `###### 11`. Einzelverse, mehrere Einbettungen, Listen, Bereiche und Kapitelwechsel funktionieren ohne zusätzliches Plugin. Verwende den Dateinamen des Kapitels, bei Bedarf mit Ordnerpfad. Auch Kurzformen wie `![[1Mo 49:33-50:2]]` werden erkannt. Für Kapitelwechsel bleibt Stage Mode im Ordner des ersten Kapitels. Fehlt dort eine Kapiteldatei, zeigt die Karte einen Hinweis. Bei Büchern mit nur einem Kapitel funktioniert auch `![[Judas#3-4]]` mit der Notiz `Judas.md`.
 
 Stage Mode lädt keine Bibeltexte herunter. Karten aus Bible Study Companion werden ohne doppelte Kopfzeilen und Links angezeigt. Für die helle und dunkle Darstellung sind keine CSS-Snippets nötig. Die frühere Option `bible` entfällt, die Kartengestaltung ist immer aktiv.
 
@@ -182,7 +182,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.5.0.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.5.1.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 
@@ -191,7 +191,7 @@ Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausf�
 | Befehl | Wirkung |
 | --- | --- |
 | `npm test` | Typprüfung und Tests zu Seiten und Zeitplanung |
-| `npm run verify` | Paket bauen und alle Tests einschließlich Deployment und Browsern ausführen |
+| `npm run verify` | Alle Tests einschließlich Deployment und Browsern ausführen und erst danach das ZIP erstellen |
 | `npm run build` | Nur main.js erzeugen |
 | `npm run package` | Prüfen, bauen und portables ZIP unter releases erzeugen |
 | `npm run deploy` | Prüfen, bauen, sichern, installieren. Standardmäßig manuell neu laden |

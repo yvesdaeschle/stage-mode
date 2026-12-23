@@ -4,23 +4,29 @@ const aliases = new Map(Object.entries({
   genesis:'1. Mose', ps:'Psalm', jes:'Jesaja', off:'Offenbarung', mt:'Matthäus',
   joh:'Johannes', mk:'Markus', lk:'Lukas', röm:'Römer', spr:'Sprüche'
 }));
+const singleChapter = /^(?:Obadja|Philemon|[23]\.\s*Johannes|Judas)$/i;
 
 function parse(target: string) {
-  const match = /^(.*\/)?([^/#:]+?)\s+(\d{1,3})(?:\.md)?[#:](.+)$/.exec(target.split('|')[0].trim());
+  const match = /^(.*\/)?([^/#:]+?)(?:\s+(\d{1,3}))?(?:\.md)?[#:](.+)$/.exec(target.split('|')[0].trim());
   if (!match) return;
-  const [, folder = '', name, chapter, raw] = match;
+  const [, folder = '', name, number, raw] = match;
   const book = aliases.get(name.toLowerCase()) ?? name.replace(/^([1-5])\.?\s*Mo$/i, '$1. Mose');
-  const spec = raw.replace(/\s/g,'').replace(/[–—]/g,'-');
+  const single = singleChapter.test(book);
+  const chapter = Number(number ?? (single ? 1 : 0));
+  if (!chapter || chapter > 150 || (single && chapter !== 1)) return;
+  const spec = raw.trim().replace(/[–—‑]/g,'-').replace(/\s*([,:-])\s*/g,'$1');
   const ranges = [];
   for (const part of spec.split(',')) {
     const m = /^(\d{1,3})(?:-(?:(\d{1,3}):)?(\d{1,3}))?$/.exec(part);
     if (!m) return;
     const start = Number(m[1]), end = Number(m[3] ?? m[1]), last = Number(m[2] ?? chapter);
-    if (!start || !end || start > 176 || end > 176 || !Number(chapter) || last < Number(chapter) || last - Number(chapter) > 149 ||
-        (last === Number(chapter) && end < start)) return;
+    if (!start || !end || start > 176 || end > 176 || last < chapter || last > 150 ||
+        (last === chapter && end < start) || (last !== chapter && (single || spec.includes(',')))) return;
     ranges.push({start,end,last});
   }
-  return {folder, book, chapter:Number(chapter), ranges, label:spec.replace(/-/g,'–').replace(/,/g,', ')};
+  const title = single ? book : book + ' ' + chapter;
+  const original = number ? name + ' ' + number : name;
+  return {folder, title, original, chapter, ranges, label:spec.replace(/-/g,'–').replace(/,/g,', ')};
 }
 
 function embeds(card: HTMLElement) {
@@ -33,20 +39,23 @@ export function reference(card: HTMLElement) {
   let title = '', previous = '';
   for (const {ref} of embeds(card)) {
     if (!ref) continue;
-    const chapter = ref.book + ' ' + ref.chapter;
-    title += (chapter === previous ? ', ' : (previous ? ' · ' : '') + chapter + ':') + ref.label;
-    previous = chapter;
+    const separator = singleChapter.test(ref.title) ? ' ' : ':';
+    title += (ref.title === previous ? ', ' : (previous ? ' · ' : '') + ref.title + separator) + ref.label;
+    previous = ref.title;
   }
   return title;
 }
 
 function verses(markdown: string) {
   const map = new Map<number,string>();
-  const headings = [...markdown.matchAll(/^#{1,6}[ \t]+(.+)$/gm)];
+  // Bible Study Companion uses level five for stanza markers, even mid-verse.
+  const source = /^######[ \t]+\d+[ \t]*$/m.test(markdown)
+    ? markdown.replace(/^#####[ \t]+.*(?:\r?\n|$)/gm,'') : markdown;
+  const headings = [...source.matchAll(/^#{1,6}[ \t]+(.+)$/gm)];
   headings.forEach((heading, i) => {
     const label = heading[1].trim();
-    if (/^\d{1,3}$/.test(label)) {
-      map.set(Number(label), markdown.slice(heading.index! + heading[0].length, headings[i+1]?.index).trim());
+    if (/^\d{1,3}$/.test(label) && Number(label) <= 176) {
+      map.set(Number(label), source.slice(heading.index! + heading[0].length, headings[i+1]?.index).trim());
     }
   });
   return map;
@@ -55,45 +64,58 @@ function verses(markdown: string) {
 // One cache per presentation render. Obsidian itself only resolves individual headings.
 export function scriptureLoader(app: App, source: string, owner: Component) {
   const cache = new Map<string,Promise<Map<number,string>>>();
+  let cancelled = false;
+  owner.register(() => { cancelled = true; });
+  const resolve = (path: string) => app.metadataCache.getFirstLinkpathDest(path, source);
+
   return async (group: HTMLElement) => {
     for (const card of group.querySelectorAll<HTMLElement>('.sm-bible')) {
       for (const {el,ref} of embeds(card)) {
+        if (cancelled) return;
         if (!ref) continue;
         // A comma lists discrete verses here, even when a companion treats it as a range.
-        const useCompanion = () => ref.ranges.length === 1 &&
-          (el.matches('.bsc-embed-host') || !!el.querySelector('.jw-scripture-embed'));
+        const useCompanion = () => !ref.folder && ref.ranges.length === 1 &&
+          !!el.querySelector('.jw-scripture-embed:not(.is-missing)');
         if (useCompanion()) continue;
         const body = group.ownerDocument.createElement('div');
         body.className = 'sm-verses';
         const seen = new Set<string>();
         let resolved = false;
         try {
+          // Prefer the actual link over an alias. Resolve later chapters in that same edition.
+          const firstFile = resolve(ref.folder + ref.original) ??
+            (ref.title === ref.original ? null : resolve(ref.folder + ref.title));
+          if (!firstFile) continue;
           for (const {start,end,last} of ref.ranges) {
             for (let ch = ref.chapter; ch <= last; ch++) {
-              const path = ref.folder + ref.book + ' ' + ch;
-              const file = app.metadataCache.getFirstLinkpathDest(path, source);
-              if (!file) {
+              const initial = ch === ref.chapter;
+              const path = firstFile.path.replace(/\.md$/i,'').replace(/\d+$/, String(ch));
+              const file = initial ? firstFile : resolve(path);
+              if (!file || (!initial && file.path.normalize() !== (path + '.md').normalize())) {
                 body.createDiv({text:path + ' nicht gefunden'});
                 continue;
               }
               if (!cache.has(file.path)) cache.set(file.path, app.vault.cachedRead(file).then(verses));
               const map = await cache.get(file.path)!;
+              if (cancelled) return;
               if (!map.size) {
                 body.createDiv({text:path + ' ohne Versüberschriften'});
                 continue;
               }
               resolved = true;
-              const first = ch === ref.chapter ? start : 1;
+              const first = initial ? start : 1;
               const limit = ch === last ? end : Math.max(first,...map.keys());
               for (let n = first; n <= limit; n++) {
                 const key = ch + ':' + n;
                 if (seen.has(key)) continue;
                 seen.add(key);
                 const row = body.createDiv('sm-verse-row');
-                row.createSpan({cls:'sm-vnum', text:ch !== ref.chapter && n === 1 ? key : String(n)});
+                row.createSpan({cls:'sm-vnum', text:!initial && n === 1 ? key : String(n)});
                 const text = map.get(n);
-                if (text) await MarkdownRenderer.render(app, text, row.createDiv('sm-verse-text'), file.path, owner);
-                else row.createSpan({text:'Vers nicht gefunden'});
+                if (text) {
+                  await MarkdownRenderer.render(app, text, row.createDiv('sm-verse-text'), file.path, owner);
+                  if (cancelled) return;
+                } else row.createSpan({text:'Vers nicht gefunden'});
               }
             }
           }
