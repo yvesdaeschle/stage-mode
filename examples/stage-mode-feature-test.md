@@ -171,9 +171,9 @@ Diese zweite Box beginnt leer mit drei Zeilen. Schreibe ein gutes Dutzend Zeilen
 
 > [!notiz-leer] Leere Box – hier viel schreiben
 
-Diese Box hat keinen Titel und heißt deshalb schlicht „Notizen“ (die ID `ideen` endet auf `+` — das gehört zur Falt-Syntax und nicht zur ID):
+Diese Box hat keinen Titel und heißt deshalb schlicht „Notizen“ (das optionale `+` direkt nach der schließenden Klammer ist Obsidians Falt-Syntax und gehört nicht zur ID):
 
-> [!notiz-ideen+]
+> [!notiz-ideen]+
 >
 > Idee zum Ausprobieren
 

@@ -107,7 +107,7 @@ export function measure(groups: HTMLElement[][], smart = false): Block[] {
     return {
       el, key: occurrence + ':' + text, heading: title ? Number(title.tagName[1]) : 0,
       keep: smart && (!!el.querySelector('.sm-cue,.sm-read') && el.textContent?.trim() === el.querySelector('.sm-cue,.sm-read')?.textContent ||
-        el.matches('.sm-details[aria-expanded="true"]') || el.classList.contains('sm-note')),
+        el.classList.contains('sm-note')),
       list: smart ? el.closest('.sm-list') : null,
       start: i === 0, top: el.getBoundingClientRect().top, height: el.offsetHeight
     };

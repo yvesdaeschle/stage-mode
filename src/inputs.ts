@@ -7,7 +7,7 @@ export interface NoteDef {
   bodyEnd: number;
 }
 
-const headerPattern = /^ {0,3}>\s*\[!notiz-([A-Za-z0-9_-]+)[+-]?\]\s*(.*?)\s*$/;
+const headerPattern = /^ {0,3}>\s*\[!notiz-([A-Za-z0-9_-]+)\]([+-]?)\s*(.*?)\s*$/;
 const bodyPattern = /^ {0,3}> ?(.*)$/;
 const fencePattern = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
@@ -76,7 +76,7 @@ export function noteDefs(markdown: string): NoteDef[] {
       }
       defs.push({
         id: header[1].toLowerCase(),
-        label: header[2] || 'Notizen',
+        label: header[3] || 'Notizen',
         initial: normalizeNoteValue(body.join('\n')),
         header: i, bodyStart: i + 1, bodyEnd: end
       });

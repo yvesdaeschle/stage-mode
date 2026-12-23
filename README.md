@@ -116,7 +116,7 @@ Mit einer eigenen Callout-Zeile legst du fest, wo du im Vortrag schreiben kannst
 
 In Stage Mode beginnt jede Notizbox mit drei Zeilen und wächst beim Schreiben mit, höchstens bis zu knapp der halben Seitenhöhe; danach scrollt sie innen. Pfeiltasten, Leertaste und Eingabe bearbeiten den Text, Esc verlässt zuerst das Feld. Die Sperre lässt Notizboxen beschreibbar. Deine Eingabe wird nach einer kurzen Pause nur in diesem Kasten in die Notiz zurückgespeichert; im Kasten erscheint »Gespeichert«. Falls die Datei woanders geändert wurde oder die Box in der Datei fehlt, speichert Stage Mode diese Box nicht mehr und zeigt das an. »Notizboxen« lässt sich unter **Aa → Optionen für diese Sitzung** abschalten; dann erscheinen die Kästen als normale Callouts.
 
-Die ID darf Buchstaben, Ziffern, `-` und `_` enthalten und wird ohne Beachtung der Groß-/Kleinschreibung verglichen; ein optionales `+` oder `-` am Ende der ID (Obsidian-Faltsyntax) gehört nicht zur ID. Ohne Titel heißt die Box „Notizen“. Notizboxen in Codeblöcken oder `%%`-Kommentaren werden nicht als Eingabefelder erkannt. Das Leeren einer Box entfernt ihren Text beim Speichern aus der Notiz. Auch beim Schließen des Obsidian-Fensters ohne vorheriges Beenden werden geänderte Boxen noch gespeichert.
+Die ID darf Buchstaben, Ziffern, `-` und `_` enthalten und wird ohne Beachtung der Groß-/Kleinschreibung verglichen. Ein optionales `+` oder `-` direkt nach der schließenden Klammer (Obsidian-Faltsyntax, z. B. `> [!notiz-ideen]+`) gehört nicht zur ID. Ohne Titel heißt die Box „Notizen“. Notizboxen in Codeblöcken oder `%%`-Kommentaren werden nicht als Eingabefelder erkannt. Das Leeren einer Box entfernt ihren Text beim Speichern aus der Notiz. Beim Beenden, Deaktivieren oder Neuladen des Plugins werden noch ausstehende Änderungen zu speichern versucht; beim Schließen des Obsidian-Fensters ohne vorheriges Beenden ist das Speichern bestmöglich, aber nicht garantiert.
 
 ### Fußnoten
 
@@ -198,7 +198,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.5.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.6.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 

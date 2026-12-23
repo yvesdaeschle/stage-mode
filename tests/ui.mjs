@@ -160,7 +160,6 @@ for(const engine of [webkit,chromium]) {
     await page.getByText('Bibelstellen automatisch erkennen',{exact:true}).tap(); await check();
     assert.equal(await page.locator('.sm-read').count(),2);
     assert.equal(await page.locator('.sm-read').first().textContent(),'Lies 5. Mose 6:5');
-    assert.equal(await page.locator('.sm-folded,.sm-details,.sm-expand').count(),0);
     await label('Sperren');
     await click('.stage-mode-content a');
     assert.equal(await page.evaluate(()=>location.hash),'');
@@ -357,7 +356,6 @@ for(const engine of [webkit,chromium]) {
       s.layout();
       s.go(0);
     });
-    assert.equal(await page.locator('.sm-expand,.sm-collapsed').count(),0);
     assert.equal(await page.evaluate(()=>plugin.stage.index),0);
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
@@ -410,6 +408,31 @@ for(const engine of [webkit,chromium]) {
     });
     await page.locator('textarea.sm-note-input').blur();
     await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      window.noteSource=[
+        '## Falt-Syntax','',
+        '> [!notiz-ideen]+ Titel','>','> Idee','',
+        '> [!notiz-plan]-','>','> Plan','',
+        '> [!notiz-alt+]','>','> Alt'
+      ].join('\n');
+      const callout=(type,title,text)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><p>${text}</p></div></div>`;
+      window.fixture='<h2>Falt-Syntax</h2>'+callout('notiz-ideen','Titel','Idee')+
+        callout('notiz-plan','','Plan')+callout('notiz-alt+','Alt','Alt');
+      plugin.app.workspace.getActiveViewOfType=()=>({file:{path:'Talk.md'},containerEl:document.body,editor:{getValue:()=>window.noteSource}});
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{notes:true,preview:false}}});
+      plugin.settings.prefs.notes=true;
+      openStage();
+    });
+    await check();
+    assert.equal(await page.locator('textarea.sm-note-input').count(),2);
+    assert.equal(await page.locator('.sm-note[data-sm-note="ideen"] .sm-note-title').textContent(),'Titel');
+    assert.equal(await page.locator('.sm-note[data-sm-note="plan"] .sm-note-title').textContent(),'Notizen');
+    assert.equal(await page.locator('.sm-note[data-sm-note="ideen"] textarea').inputValue(),'Idee');
+    assert.equal(await page.locator('.callout[data-callout="notiz-alt+"]').count(),1);
+    await page.locator('.sm-note[data-sm-note="ideen"] textarea').fill('Sofort gespeichert');
+    await page.evaluate(()=>plugin.close());
+    await page.waitForFunction(()=>window.noteSource.includes('> Sofort gespeichert'),undefined,{timeout:4000});
+    assert.ok((await page.evaluate(()=>window.noteSource)).includes('> [!notiz-ideen]+ Titel\n> Sofort gespeichert'));
     await page.evaluate(()=>{
       window.fixture='<h2>A</h2><p>Text<sup id="fnref-1" class="footnote-ref"><a href="#fn-1" aria-label="Footnote 1">1</a></sup></p>'+
         '<h2>B</h2><p>Ende</p><div class="footnotes"><hr><ol><li id="fn-1"><p>Die Definition<a href="#fnref-1" class="footnote-backref">↩</a></p></li></ol></div>';

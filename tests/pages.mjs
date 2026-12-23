@@ -74,7 +74,7 @@ const sample = [
   '> [!notiz-kommentar] Nein',
   '%%',
   '',
-  '> [!notiz-ideen+]',
+  '> [!notiz-ideen]+',
   '> Idee'
 ].join('\n');
 assert.deepEqual(noteDefs(sample).map(d => [d.id, d.label, d.initial]),
@@ -102,12 +102,15 @@ assert.equal(replaced, [
   '> [!notiz-kommentar] Nein',
   '%%',
   '',
-  '> [!notiz-ideen+]',
+  '> [!notiz-ideen]+',
   '> Idee'
 ].join('\n'));
 assert.equal(noteDefs(replaced)[0].initial, 'Neu\n\n> Zitat');
 assert.equal(replaceNoteBody(sample, 'fehlt', 'x'), null);
-assert.ok(replaceNoteBody(sample, 'ideen', '').endsWith('> [!notiz-ideen+]'));
+assert.ok(replaceNoteBody(sample, 'ideen', '').endsWith('> [!notiz-ideen]+'));
+assert.deepEqual(noteDefs('> [!notiz-plan]- Geplant\n> Schritt').map(d => [d.id, d.label, d.initial]),
+  [['plan', 'Geplant', 'Schritt']]);
+assert.deepEqual(noteDefs('> [!notiz-alt+]\n> Alt').map(d => d.id), []);
 const crlf = '> [!notiz-a] A\r\n> alt\r\n\r\nText';
 assert.equal(noteDefs(crlf)[0].initial, 'alt');
 assert.deepEqual(noteDefs('---\r\n> [!notiz-fm] Nein\r\n---\r\n> [!notiz-a] A\r\n> x').map(d => [d.id, d.initial]), [['a', 'x']]);

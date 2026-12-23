@@ -182,6 +182,7 @@ class Stage extends Component {
     this.register(() => {
       for (const id of [this.hideId, this.confirmId, this.resizeId, ...this.noteTimers.values()]) this.win.clearTimeout(id);
       this.noteTimers.clear();
+      void this.flushNotes();
       this.rendering = undefined;
       this.root.remove();
       this.prior?.focus?.({ preventScroll: true });
@@ -285,9 +286,11 @@ class Stage extends Component {
     this.cancelExit();
     this.lockButton.textContent = on ? 'Entsperren' : 'Sperren';
     const protectedMenu = on && this.prefs.appearance;
-    this.aa.textContent = protectedMenu ? 'Entsperren' : 'Aa';
     if (protectedMenu) setIcon(this.aa, 'lock');
-    else this.aa.createSpan({cls:'sm-caret'});
+    else {
+      this.aa.textContent = 'Aa';
+      this.aa.createSpan({cls:'sm-caret'});
+    }
     this.aa.ariaLabel = protectedMenu ? 'Vortrag entsperren' : 'Darstellung und Vortrag';
     this.clock.title = on && this.prefs.reset ? 'Start / Pause' : 'Start / Pause · Zum Zurücksetzen 0,8 Sekunden gedrückt halten';
   }
@@ -528,7 +531,7 @@ class Stage extends Component {
     }
   }
 
-  private layout(toggled?: HTMLElement) {
+  private layout() {
     if (this.closeReader) {
       this.pendingLayout = true;
       return;
@@ -578,17 +581,10 @@ class Stage extends Component {
     }).addClass('sm-exit');
     const last = this.pages.length - 1;
     const fallback = hadPages ? Math.round(ratio * last) : Math.min(saved.index, last);
-    // An expanded card can move to a new page. Keep the tapped control in view.
-    const moved = toggled ? this.pages.findIndex(page => page.some(b => b.el.contains(toggled))) : -1;
-    const pageIndex = moved >= 0 ? moved : anchor ? this.pages.findIndex(page => page.includes(anchor)) : fallback;
+    const pageIndex = anchor ? this.pages.findIndex(page => page.includes(anchor)) : fallback;
     this.go(pageIndex);
     if (anchor && this.pages[pageIndex].includes(anchor)) {
       el.scrollTop += anchor.el.getBoundingClientRect().top - el.getBoundingClientRect().top + saved.scroll;
-      this.updateScroll();
-    }
-    if (moved >= 0 && toggled) {
-      const offset = toggled.getBoundingClientRect().top - el.getBoundingClientRect().top;
-      if (offset < 0 || offset >= el.clientHeight) el.scrollTop += offset;
       this.updateScroll();
     }
     el.style.visibility = '';

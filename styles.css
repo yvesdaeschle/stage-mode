@@ -693,8 +693,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   outline:none;
 }
 .stage-mode-overlay .sm-reader .sm-bible > .callout-content,
-.stage-mode-overlay .stage-mode-content .sm-reading > .callout-content,
-.stage-mode-overlay .sm-bible:has(> .callout-title .sm-expand):not(.sm-collapsed) > .callout-content {
+.stage-mode-overlay .stage-mode-content .sm-reading > .callout-content {
   display:block !important;
 }
 .stage-mode-overlay .sm-reader .sm-zoom { cursor:zoom-out; }
