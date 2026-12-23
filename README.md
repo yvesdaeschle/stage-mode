@@ -255,3 +255,7 @@ Unter Windows sind Pfade wie `C:/Users/Name/Documents/Notes` möglich. Der Name 
 Sicherungen stehen unter `releases/<Vault-Kennung>/` mit Zeitstempel und Versionsnummer. Ein Rollback sichert bei eingeschalteter Sicherung auch den vorherigen Stand. Identische Pakete erzeugen keine weitere Sicherung. Bei einer unvollständigen Installation bricht das Skript ab, damit du die vorhandenen Dateien prüfen kannst. Es betrifft nur die drei installierten Dateien, nicht Quellcode, Einstellungen oder Notizen. Vor einem Rollback den Watcher beenden.
 
 Weitere Prüfungen: `npm run test:deploy` verwendet temporäre Vaults. Für `npm run test:ui` vorher `npx playwright install webkit chromium` ausführen. Auf dem Mac kann bei fehlendem Playwright-Chromium auch das installierte Google Chrome verwendet werden. Die UI-Tests verwenden die Plugin-Logik mit einer nachgebildeten Obsidian-Umgebung. GitHub Actions führt `npm run verify` bei Pull Requests und Änderungen auf `main` aus. Der Workflow installiert nichts im eigenen Vault und veröffentlicht keine Pakete.
+
+## Lizenz
+
+Stage Mode steht unter der [MIT-Lizenz](LICENSE).
