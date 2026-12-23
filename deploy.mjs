@@ -15,11 +15,11 @@ const flags = new Map();
 for (let i = 0; i < args.length; i += 2) {
   const flag = args[i], value = args[i+1];
   if ((flag !== '--vault' && !(action === 'rollback' && flag === '--file')) ||
-      flags.has(flag) || !value || value.startsWith('--')) throw Error('Ungültiger Parameter: ' + flag);
+      flags.has(flag) || !value || value.startsWith('--')) throw Error('Invalid parameter: ' + flag);
   flags.set(flag, value);
 }
 const name = flags.get('--vault') ?? config.vault ?? 'Notes';
-if (!name || !['update','dev','rollback','deploy'].includes(action)) throw Error('Aktion oder Vault fehlt.');
+if (!name || !['update','dev','rollback','deploy'].includes(action)) throw Error('Missing action or vault.');
 const vault = await realpath(config.vaults?.[name] ?? join(homedir(), 'Documents', name));
 const settings = await realpath(join(vault, '.obsidian'));
 const plugins = join(settings, 'plugins');
@@ -34,7 +34,7 @@ const busy = () => {
   if (!reload && !automatic) return false;
   const result = cli('eval','code=JSON.stringify([app.vault.adapter.basePath,!!app.plugins.plugins["stage-mode"]?.stage,app.vault.configDir])');
   const [path, active, dir] = JSON.parse(result.replace(/^=>\s*/, ''));
-  if (resolve(path) !== resolve(vault) || dir !== '.obsidian') throw Error('CLI und Ziel-Vault stimmen nicht überein.');
+  if (resolve(path) !== resolve(vault) || dir !== '.obsidian') throw Error('CLI and target vault do not match.');
   return active;
 };
 const run = (...args) => execFileSync(process.execPath, args, {stdio:'inherit'});
@@ -45,7 +45,7 @@ async function readFiles(dir) {
 }
 function validate(values) {
   const manifest = JSON.parse(Buffer.from(values['manifest.json']).toString());
-  if (manifest.id !== 'stage-mode' || typeof manifest.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(manifest.version) || files.some(f => !values[f]?.length)) throw Error('Ungültiges Stage-Mode-Paket.');
+  if (manifest.id !== 'stage-mode' || typeof manifest.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(manifest.version) || files.some(f => !values[f]?.length)) throw Error('Invalid Stage Mode package.');
   return manifest.version;
 }
 async function install(values, written = []) {
@@ -67,7 +67,7 @@ async function update() {
   if (action === 'rollback') {
     const list = (await readdir(releases)).filter(f => f.endsWith('.zip')).sort();
     const file = flags.get('--file') ?? list.at(-1);
-    if (!file || !list.includes(file)) throw Error('Keine passende Sicherung vorhanden.');
+    if (!file || !list.includes(file)) throw Error('No matching backup available.');
     next = unzipSync(await readFile(join(releases, file)));
   } else {
     if (config.check !== false) run('node_modules/typescript/bin/tsc','--noEmit');
@@ -77,11 +77,11 @@ async function update() {
   }
   const version = validate(next);
   const existing = files.filter(f => existsSync(join(target,f)));
-  if (existing.length && existing.length !== files.length) throw Error('Unvollständige Installation. Ziel zuerst prüfen: ' + target);
+  if (existing.length && existing.length !== files.length) throw Error('Incomplete installation. Check the target first: ' + target);
   const old = existing.length ? await readFiles(target) : null;
   const unchanged = old && files.every(f => old[f].equals(next[f]));
   if (unchanged && (automatic || !reload)) {
-    console.log('Keine Änderungen im Paket.');
+    console.log('No changes in the package.');
     return true;
   }
   if (busy()) return false;
@@ -91,19 +91,19 @@ async function update() {
       await mkdir(releases,{recursive:true});
       const path = join(releases,new Date().toISOString().replace(/:/g,'-')+'-stage-mode-'+previous+'.zip');
       await writeFile(path, zipSync(old), {flag:'wx'});
-      console.log('Sicherung:',path);
+      console.log('Backup:',path);
     }
   }
   const written = [];
   let attemptedReload = false;
   function reloadPlugin() {
     const result = cli('plugin:reload','id=stage-mode');
-    if (!/Reloaded: stage-mode/i.test(result)) throw Error(result || 'Neuladen fehlgeschlagen.');
+    if (!/Reloaded: stage-mode/i.test(result)) throw Error(result || 'Reload failed.');
   }
   try {
     if (!unchanged) await install(next, written);
     if (reload) {
-      if (busy()) throw Error('Vortrag gestartet. Neuladen abgebrochen.');
+      if (busy()) throw Error('Talk started. Reload aborted.');
       attemptedReload = true;
       reloadPlugin();
     }
@@ -112,10 +112,10 @@ async function update() {
       await install(old);
       if (attemptedReload) {
         try {
-          if (busy()) throw Error('Vortrag läuft.');
+          if (busy()) throw Error('Talk is running.');
           reloadPlugin();
         } catch (recovery) {
-          console.error('Dateien wiederhergestellt. Plugin bitte manuell neu laden.', recovery.message);
+          console.error('Files restored. Please reload the plugin manually.', recovery.message);
         }
       }
     } else {
@@ -123,7 +123,7 @@ async function update() {
     }
     throw error;
   }
-  console.log('Stage Mode',version,'→',target, reload ? '(neu geladen)' : '(manuell neu laden)');
+  console.log('Stage Mode',version,'→',target, reload ? '(reloaded)' : '(reload manually)');
   return true;
 }
 if (automatic) {
@@ -136,7 +136,7 @@ if (automatic) {
       let retry = false;
       try {
         if (!await update()) {
-          console.log('Vortrag läuft. Update vorgemerkt.');
+          console.log('Talk is running. Update queued.');
           retry = true;
         }
       } catch (error) { console.error(error.message); }
@@ -149,9 +149,9 @@ if (automatic) {
   }
   watch('src',{recursive:true}, () => queue());
   watch('.', (_,file) => { if (['styles.css','manifest.json','esbuild.config.mjs'].includes(file)) queue(); });
-  console.log('Überwache Änderungen für', name, '· Strg+C beendet den Vorgang.');
+  console.log('Watching changes for', name, '· Ctrl+C stops.');
   queue();
 } else if (!await update()) {
-  console.error('Bitte zuerst Stage Mode beenden. Keine Änderung installiert.');
+  console.error('Please exit Stage Mode first. No changes installed.');
   process.exitCode = 1;
 }

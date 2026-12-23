@@ -8,7 +8,7 @@ const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
 if (id !== 'stage-mode' || version !== pkg.version || version !== lock.version ||
     version !== lock.packages?.['']?.version || !/^\d+\.\d+\.\d+$/.test(version))
-  throw Error('Plugin-ID oder Versionsnummer stimmt nicht mit dem Paket überein.');
+  throw Error('Plugin ID or version does not match the package.');
 await mkdir('releases', {recursive:true});
 const target = 'releases/stage-mode-' + version + '.zip';
 const temp = target + '.' + process.pid + '.tmp';

@@ -365,7 +365,7 @@ class Stage extends Component {
     this.cancelExit();
     this.zen.hidden = true;
     const scroll = content.scrollTop;
-    const marker = this.doc.createComment('Bibelstelle');
+    const marker = this.doc.createComment('Bible passage');
     card.replaceWith(marker);
     content.hidden = true;
     const reader = this.frame.createDiv('stage-mode-content markdown-rendered markdown-preview-view sm-reader');

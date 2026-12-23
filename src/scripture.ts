@@ -122,7 +122,7 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
           // Leave unresolved embeds to Obsidian or Bible Study Companion.
           if (resolved && !useCompanion()) el.replaceWith(body);
         } catch (error) {
-          console.warn('Stage Mode: Bibelstelle konnte nicht geladen werden', error);
+          console.warn('Stage Mode: could not load Bible passage', error);
         }
       }
     }
