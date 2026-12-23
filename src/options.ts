@@ -5,7 +5,7 @@ export type View = typeof views[number];
 export const switches = {
   plan: ['Abschnittszeiten', 'Zeitangaben wie (5 Min.) in ##-Überschriften auswerten.'],
   outline: ['Zeitplan in der Gliederung', 'Abschnittsdauer und direkten Sprung zum nächsten Hauptpunkt anzeigen.'],
-  bible: ['Bibeltexte', 'Nur Callouts mit [!bibel] hervorheben.'],
+  bible: ['Buchsymbol für [!bibel]', 'Zeigt ein Buchsymbol und vereinfacht eingebettete Bibelverse. Alle Callouts bleiben sichtbar.'],
   autoBible: ['Bibelstellen automatisch erkennen', 'Deutsche Buchnamen mit Kapitel und Vers markieren, „Lies …“ besonders betonen.'],
   cues: ['Regiehinweise', 'Einträge wie [Pause], [Bild 1] und [Warten] hervorheben.'],
   smart: ['Zusammenhängende Karten', 'Kurze Listen und Regiehinweise beim Blättern zusammenhalten.'],

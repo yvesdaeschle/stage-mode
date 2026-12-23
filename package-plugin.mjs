@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { zipSync } from 'fflate';
 
 const files = {};
@@ -10,4 +10,10 @@ if (id !== 'stage-mode' || version !== pkg.version || !/^\d+\.\d+\.\d+$/.test(ve
 await mkdir('releases', {recursive:true});
 const target = 'releases/stage-mode-' + version + '.zip';
 await writeFile(target,zipSync(files));
+// Keep newer builds when packaging an older checkout. Never descend into vault backups.
+for (const entry of await readdir('releases', {withFileTypes:true})) {
+  const match = /^stage-mode-(\d+\.\d+\.\d+)\.zip$/.exec(entry.name);
+  if (entry.isFile() && match && match[1].localeCompare(version, 'en', {numeric:true}) < 0)
+    await unlink('releases/' + entry.name);
+}
 console.log(target);

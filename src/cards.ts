@@ -47,8 +47,8 @@ export function cards(group: HTMLElement, prefs: Options, layout: () => void) {
   for (const node of Array.from(group.children) as HTMLElement[]) {
     const list = node.matches('ul,ol') || node.querySelector(':scope > ul,:scope > ol');
     const marked = Array.from(node.querySelectorAll('strong,mark'));
-    if (node.querySelector('.internal-embed,img') || node.matches(heading) || node.querySelector(heading + ',.sm-cue,.sm-bible,.sm-read,.sm-verse') ||
-      node.matches('.sm-bible') || (prefs.view === 'Disposition' && (list || marked.length))) {
+    if (node.querySelector('.internal-embed,img,.callout') || node.matches(heading) || node.querySelector(heading + ',.sm-cue,.sm-read,.sm-verse') ||
+      node.matches('.callout,img,.internal-embed') || (prefs.view === 'Disposition' && (list || marked.length))) {
       hidden = [];
       continue;
     }

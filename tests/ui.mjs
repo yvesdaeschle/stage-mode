@@ -34,9 +34,15 @@ function setup() {
     addSettingTab(tab){this.settings=tab}
     addRibbonIcon(){}
   }
-  window.require = () => ({Component,Plugin,PluginSettingTab:class{},Notice:class{},
+  window.platform = {isMobile:false,isPhone:false};
+  class Modal {
+    containerEl = document.body.createDiv('modal-container');
+    open(){window.modal=this;this.onOpen()}
+    close(){this.containerEl.remove()}
+  }
+  window.require = () => ({Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{},Notice:class{},
     Scope:class{register(){}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
-    MarkdownRenderer:{render:(_,__,el)=>{el.innerHTML=`
+    MarkdownRenderer:{render:(_,__,el)=>{el.innerHTML=window.fixture || `
       <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
       <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
       <div class="callout" data-callout="bibel"><div class="callout-title"><span class="callout-icon"></span>Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p><span class="internal-embed"></span></div></div>
@@ -59,12 +65,43 @@ for(const engine of [webkit,chromium]) {
     await page.addStyleTag({path:'styles.css'});
     await page.evaluate(setup);
     await page.addScriptTag({content:outputFiles[0].text});
-    await page.evaluate(async()=>{window.plugin=new module.exports.default();await plugin.onload();openStage()});
+    await page.evaluate(async()=>{
+      window.plugin=new module.exports.default();
+      await plugin.onload();
+      platform.isMobile=platform.isPhone=true;
+      plugin.app.mobileNavbar={
+        hideNavigation(){document.body.classList.add('is-hidden-nav')},
+        restoreNavigation(){document.body.classList.remove('is-hidden-nav')}
+      };
+      openStage();
+    });
     const check = async () => {
       await page.waitForFunction(()=>window.plugin.stage.groups,undefined,{timeout:3500});
       assert.deepEqual(errors,[]);
     };
     await check();
+    const hiddenNav = () => page.locator('body.is-hidden-nav').count();
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>plugin.app.mobileNavbar.restoreNavigation());
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>{plugin.stage.lock(true);modal.close()});
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>{plugin.stage.lock(false);modal.close()});
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>modal.close());
+    assert.equal(await hiddenNav(),0);
+    assert.equal(await page.locator('.stage-mode-modal').count(),0);
+    await page.evaluate(()=>{plugin.app.mobileNavbar.hideNavigation();openStage()});
+    await check();
+    await page.evaluate(()=>plugin.close());
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>{
+      plugin.app.mobileNavbar.restoreNavigation();
+      platform.isMobile=platform.isPhone=false;
+      openStage();
+    });
+    await check();
+    assert.equal(await hiddenNav(),0);
     const click = selector => page.locator(selector).first().evaluate(b=>b.click());
     const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
     const menu = () => click('header button');
@@ -270,6 +307,30 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.evaluate(()=>window.ticks),0);
     await page.evaluate(()=>plugin.stage.watch.reset(true));
     await page.waitForFunction(()=>plugin.stage.clock.textContent==='00:01');
+    await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{view:'Disposition',bible:false}}});
+      window.fixture='<h2>A</h2><div class="callout" data-callout="warning"><div class="callout-title">Achtung</div><div class="callout-content">Text</div></div><h2>B</h2><a href="#photo"><img alt="Foto" width="100" height="80"></a>';
+      openStage();
+    });
+    await check();
+    for (const [paper,theme,ink] of [['Dunkel','theme-light','rgb(232, 230, 225)'],['Hell','theme-dark','rgb(28, 28, 30)']]) {
+      await page.evaluate(([paper,theme])=>{
+        document.body.className=theme;
+        plugin.stage.root.dataset.paper=paper;
+      },[paper,theme]);
+      assert.ok(await page.locator('.callout-content').isVisible());
+      assert.equal(await page.locator('.callout-content').evaluate(el=>getComputedStyle(el).color),ink);
+    }
+    for (const [target,dx,index] of [['.callout-content',-100,1],['img',100,0]]) {
+      await page.locator(target).evaluate((el,dx)=>{
+        for(const [type,x] of [['pointerdown',150],['pointerup',150+dx]])
+          el.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:1,clientX:x}));
+        el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+      },dx);
+      assert.equal(await page.evaluate(()=>plugin.stage.index),index);
+      assert.equal(await page.evaluate(()=>location.hash),'');
+    }
     await page.evaluate(()=>plugin.close());
     console.log(engine.name(),'layout, cards, lock, rehearsal and history passed');
   } finally {await browser.close()}

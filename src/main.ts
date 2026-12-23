@@ -221,10 +221,36 @@ class Stage extends Component {
       this.register(() => { closing = true; modal.close(); });
       modal.open();
       this.root.focus();
+      this.hideNavigation();
     }
     this.inputs();
     if (this.prefs.pauseSync) pauseSync(this.app, this);
     void this.render();
+  }
+
+  private hideNavigation() {
+    // Obsidian's internal scroll-to-fullscreen hook also updates native iOS bars.
+    const nav = (this.app as App & {
+      mobileNavbar?: { hideNavigation(): void; restoreNavigation(): void };
+    }).mobileNavbar;
+    if (!Platform.isPhone || typeof nav?.hideNavigation !== 'function' ||
+        typeof nav.restoreNavigation !== 'function') return;
+
+    const body = this.doc.body;
+    const hidden = () => body.classList.contains('is-hidden-nav');
+    const wasHidden = hidden();
+    if (!wasHidden) nav.hideNavigation();
+    if (!hidden()) return;
+
+    // Obsidian can restore navigation after the keyboard closes.
+    const observer = new MutationObserver(() => {
+      if (!hidden()) nav.hideNavigation();
+    });
+    observer.observe(body, { attributes: true, attributeFilter: ['class'] });
+    this.register(() => {
+      observer.disconnect();
+      if (!wasHidden) nav.restoreNavigation();
+    });
   }
 
   private tools() {
@@ -657,21 +683,34 @@ class Stage extends Component {
       this.panel();
     }, true);
 
-    const interactive = 'button,a,input,video,audio,img,iframe,canvas,summary,.callout,.internal-link,[role="button"]';
+    const controls = 'button,input,textarea,select,video,audio,iframe,canvas,summary';
+    const interactive = 'a,img,.image-embed,.callout,.internal-link,[role="button"]';
+    let swiped = false;
     let start: PointerEvent | undefined;
     this.registerDomEvent(this.frame, 'pointerdown', e => {
       this.idle();
-      start = e.isPrimary && e.button === 0 && !(e.target as Element).closest(interactive) ? e : undefined;
-    });
+      swiped = false;
+      const target = e.target as Element;
+      const surface = target.closest('img,.image-embed,.callout');
+      start = e.isPrimary && e.button === 0 && !target.closest(controls) &&
+        (surface || !target.closest(interactive)) ? e : undefined;
+    }, true);
+    this.registerDomEvent(this.frame, 'click', e => {
+      if (!swiped || !e.detail) return;
+      swiped = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
     this.registerDomEvent(this.win, 'pointercancel', () => start = undefined);
     this.registerDomEvent(this.win, 'pointerup', e => {
       const first = start;
       start = undefined;
       if (!first || this.active || first.pointerId !== e.pointerId) return;
       const dx = e.clientX - first.clientX, dy = e.clientY - first.clientY;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5)
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        swiped = true;
         this.step(dx < 0 ? 1 : -1);
-      else if (Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
+      } else if (!(first.target as Element).closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
         const rect = this.frame.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width;
         if (x <= .2 || x >= .8) return this.step(x <= .2 ? -1 : 1);
