@@ -1,6 +1,6 @@
 {
   "name": "stage-mode",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "scripts": {
     "build": "node esbuild.config.mjs",
@@ -11,6 +11,7 @@
     "dev": "node deploy.mjs dev",
     "test:ui": "node tests/ui.mjs",
     "test:deploy": "node tests/deploy.mjs",
+    "verify": "npm run package && npm run test:deploy && npm run test:ui",
     "package": "npm test && npm run build && node package-plugin.mjs"
   },
   "devDependencies": {

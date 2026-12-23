@@ -45,8 +45,8 @@ async function readFiles(dir) {
 }
 function validate(values) {
   const manifest = JSON.parse(Buffer.from(values['manifest.json']).toString());
-  if (manifest.id !== 'stage-mode' || files.some(f => !values[f]?.length)) throw Error('Ungültiges Stage-Mode-Paket.');
-  return String(manifest.version).replace(/[^a-z0-9.-]/gi,'_');
+  if (manifest.id !== 'stage-mode' || !/^\d+\.\d+\.\d+$/.test(manifest.version) || files.some(f => !values[f]?.length)) throw Error('Ungültiges Stage-Mode-Paket.');
+  return manifest.version;
 }
 async function install(values, written = []) {
   const tag = '.' + randomUUID();

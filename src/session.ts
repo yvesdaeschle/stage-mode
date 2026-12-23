@@ -2,11 +2,10 @@ import { Component, setIcon } from 'obsidian';
 
 export interface TimerState { elapsed: number; running: boolean }
 
-export function timer(component: Component, pill: HTMLElement, duration: unknown, saved: TimerState | undefined, locked: () => boolean, tick: (ms: number) => void, warning: number) {
+export function timer(component: Component, pill: HTMLElement, initialSeconds: number, saved: TimerState | undefined, locked: () => boolean, tick: (ms: number) => void, warning: number) {
   const win = pill.ownerDocument.defaultView!;
-  const minutes = typeof duration === 'string' ? Number(duration) : duration;
-  let total = typeof minutes === 'number' ? Math.round(minutes * 60) : 0;
-  if (!Number.isFinite(total) || total < 0) total = 0;
+  let total = initialSeconds;
+  let nextTick = 0;
   let elapsed = saved?.elapsed ?? 0;
   let started = saved?.running ? Date.now() : 0;
   const elapsedMs = () => elapsed + (started ? Date.now() - started : 0);
@@ -17,6 +16,8 @@ export function timer(component: Component, pill: HTMLElement, duration: unknown
   let running: boolean | undefined;
   function paint() {
     const ms = elapsedMs();
+    win.clearTimeout(nextTick);
+    if (started) nextTick = win.setTimeout(paint, 1000 - ms % 1000);
     tick(ms);
     const seconds = Math.floor(ms / 1000);
     const countdown = total > 0;
@@ -66,8 +67,7 @@ export function timer(component: Component, pill: HTMLElement, duration: unknown
     paint();
   };
   paint();
-  const id = win.setInterval(paint, 200);
-  component.register(() => win.clearInterval(id));
+  component.register(() => win.clearTimeout(nextTick));
   return {
     read: (): TimerState => ({ elapsed: elapsedMs(), running: !!started }),
     duration: (seconds: number) => { total = seconds; paint(); },

@@ -3,7 +3,7 @@ import { cards } from './cards';
 import { keys, options, Options, StageSettings, switches, views } from './options';
 import { Ledger, Part, part, Result, schedule, time } from './talk';
 import { report } from './report';
-import { App, Component, MarkdownRenderer, MarkdownView, Notice, Plugin, Scope, setIcon, TFile } from 'obsidian';
+import { App, Component, MarkdownRenderer, MarkdownView, Modal, Notice, Platform, Plugin, Scope, setIcon, TFile } from 'obsidian';
 import { Block, blocks, measure, Mode, paginate, sections } from './pages';
 import { button, setupMenu } from './preferences';
 import { keepAwake, timer, TimerState } from './session';
@@ -16,6 +16,7 @@ interface Resume {
   ledger?: Ledger;
   rehearsing?: boolean;
   prefs?: Options;
+  baseline?: Options;
 }
 
 export default class StageMode extends Plugin {
@@ -26,8 +27,6 @@ export default class StageMode extends Plugin {
     const prefs = options(await this.loadData());
     this.addSettingTab(new StageSettings(this.app, this, prefs, () => {
       this.stage?.setHistory(prefs.history);
-      for (const saved of this.recent.values()) clearTimeout(saved.expiry);
-      this.recent.clear();
       return this.saveData(prefs);
     }));
     const open = () => {
@@ -44,14 +43,24 @@ export default class StageMode extends Plugin {
         this.recent.delete(file);
       }
       const local = this.app.metadataCache.getFileCache(file)?.frontmatter?.stage;
-      const config = options({...prefs, ...(local && typeof local === 'object' ? local : {})});
+      const config = options(local && typeof local === 'object' ? local : null, prefs);
+      // Retain session overrides only while the underlying setting stays unchanged.
+      const prior = saved?.state;
+      const session = { ...config };
+      if (prior?.prefs && prior.baseline) {
+        for (const key of keys) {
+          if (config[key] === prior.baseline[key]) session[key] = prior.prefs[key];
+        }
+        if (config.view === prior.baseline.view) session.view = prior.prefs.view;
+      }
       // Notes cannot opt into history or change another plugin’s lifecycle.
-      const session = { ...(saved?.state.prefs ?? config), history: prefs.history, pauseSync: prefs.pauseSync };
+      session.history = prefs.history;
+      session.pauseSync = prefs.pauseSync;
       this.stage = new Stage(this.app, file, view.editor.getValue(),
         view.containerEl.ownerDocument, saved?.state, session, state => {
           if (state) {
             const expiry = setTimeout(() => this.recent.delete(file), 5 * 60_000);
-            this.recent.set(file, { state, expiry });
+            this.recent.set(file, { state: { ...state, baseline: config }, expiry });
           }
           this.close();
         });
@@ -96,6 +105,10 @@ class Stage extends Component {
   private practiceButton?: HTMLButtonElement;
   private ledger = new Ledger();
   private parts: Part[] = [];
+  private headings: HTMLElement[] = [];
+  private firstSection: number[] = [];
+  private jump?: HTMLButtonElement;
+  private marked?: HTMLElement;
   private duration?: number;
   private total = 0;
   private watch!: ReturnType<typeof timer>;
@@ -146,8 +159,7 @@ class Stage extends Component {
     this.prev.ariaLabel = 'Vorherige Seite';
     this.next.ariaLabel = 'Nächste Seite';
     this.clock.classList.add('sm-clock');
-    this.clock.title = 'Start / Pause · Zum Zurücksetzen 0,8 Sekunden gedrückt halten';
-    this.watch = timer(this, this.clock, fm?.duration, this.resume?.timer,
+    this.watch = timer(this, this.clock, this.duration ?? 0, this.resume?.timer,
       () => this.locked && this.prefs.reset, ms => this.tick(ms), this.prefs.warning);
     if (this.prefs.awake) keepAwake(this, this.doc);
     button(this.zen, 'Gliederung', () => this.panel(this.drawer));
@@ -193,6 +205,23 @@ class Stage extends Component {
     });
     this.tools();
     this.lock(this.prefs.lock);
+    if (Platform.isMobile) {
+      const stage = this;
+      let closing = false;
+      const modal = new class extends Modal {
+        onOpen() {
+          this.containerEl.addClass('stage-mode-modal');
+          this.containerEl.append(stage.root);
+        }
+        close() {
+          if (closing) super.close();
+          else stage.requestExit();
+        }
+      }(this.app);
+      this.register(() => { closing = true; modal.close(); });
+      modal.open();
+      this.root.focus();
+    }
     this.inputs();
     if (this.prefs.pauseSync) pauseSync(this.app, this);
     void this.render();
@@ -206,6 +235,7 @@ class Stage extends Component {
     const modes = row('Ansicht');
     for (const view of views) {
       const item = button(modes, view, () => {
+        if (this.prefs.view === view) return;
         this.prefs.view = view;
         for (const b of Array.from(modes.children)) b.setAttribute('aria-pressed', String(b === item));
         void this.render();
@@ -241,6 +271,9 @@ class Stage extends Component {
           if (this.locked && this.prefs.appearance) this.panel();
           this.lock(this.locked);
         }
+        if (['appearance','links','reset','exit'].includes(key)) return;
+        if (key === 'progress') { this.progress.hidden = !this.prefs.progress; return; }
+        if (key === 'clock') { this.clock.hidden = !this.prefs.clock && !this.rehearsing; return; }
         if (['bible','autoBible','cues'].includes(key)) void this.render();
         else this.layout();
       });
@@ -289,10 +322,17 @@ class Stage extends Component {
 
   private plan() {
     const parts: Part[] = [];
+    this.headings = [];
+    this.firstSection = [];
     this.pages.forEach((page, i) => {
+      this.firstSection.push(parts.length);
       for (const b of page) if (b.heading === 2) {
         const p = part(b.el.textContent || '', i);
-        if (!this.prefs.plan) p.seconds = 0;
+        if (!this.prefs.plan) {
+          p.seconds = 0;
+          p.title = b.el.textContent?.trim() || p.title;
+        }
+        this.headings.push(b.el);
         parts.push(p);
       }
     });
@@ -344,7 +384,6 @@ class Stage extends Component {
     if (this.groups) this.resume = this.snapshot(this.watch.read());
     if (this.rendering) this.removeChild(this.rendering);
     const owner = this.rendering = this.addChild(new Component());
-    this.content?.remove();
     this.prev.disabled = this.next.disabled = true;
     this.groups = undefined;
     const el = this.content = this.frame.createDiv('markdown-rendered markdown-preview-view stage-mode-content');
@@ -382,6 +421,7 @@ class Stage extends Component {
 
   private layout() {
     if (!this.content || !this.groups) return;
+    const marked = this.marked;
     const saved = this.resume ?? this.snapshot(this.watch.read());
     const old = this.pages[this.index]?.find(block => block.key === saved.key);
     this.resume = undefined;
@@ -418,20 +458,25 @@ class Stage extends Component {
         if (b.heading === 1) parent = '';
         if (b.heading === 2) parent = b.el.textContent || '';
       }
-      const excerpt = page.map(b => this.excerpt(b)).join(' ').trim().replace(/\s+/g, ' ');
+      const excerpt = title || page.map(b => this.excerpt(b)).join(' ').trim().replace(/\s+/g, ' ').slice(0, 35);
       const entry = button(this.drawer, '', () => { this.go(i); this.panel(); });
       entry.createSpan({ text: String(i + 1) });
-      const p = this.prefs.outline && (timed || this.rehearsing || this.mode === 'hybrid' || this.mode === 'h2') ?
-        this.parts.find(section => section.page === i && page.some(b => b.heading === 2)) : undefined;
-      entry.createSpan({ text: p?.title || prefix + (title || excerpt.slice(0, 35) || '—') });
-      if (p?.seconds) entry.createSpan({ text: time(p.seconds), cls:'sm-budget' });
+      const start = this.firstSection[i];
+      const end = this.firstSection[i + 1] ?? this.headings.length;
+      const sections = this.prefs.outline ? this.parts.slice(start, end) : [];
+      entry.createSpan({ text: sections.length ? sections.map(p => p.title).join(' · ') : prefix + (excerpt || '—') });
+      if (sections[0]?.seconds) entry.createSpan({ text: time(sections[0].seconds), cls:'sm-budget' });
     });
+    this.jump = undefined;
     if (this.prefs.outline && this.parts.length > 1) {
-      const jump = button(this.drawer, 'Nächster Hauptpunkt', () => {
-        const next = this.parts.find(p => p.page > this.index);
-        if (next) { this.go(next.page); this.panel(); }
+      this.jump = button(this.drawer, 'Nächster Hauptpunkt', () => {
+        const index = this.ledger.index + 1;
+        const next = this.parts[index];
+        if (!next) return;
+        this.go(next.page, 0, index);
+        this.panel();
       });
-      jump.addClass('sm-jump');
+      this.jump.addClass('sm-jump');
     }
     button(this.drawer, this.rehearsing ? 'Probe beenden …' : 'Beenden …', () => {
       this.panel();
@@ -439,7 +484,9 @@ class Stage extends Component {
     }).addClass('sm-exit');
     const last = this.pages.length - 1;
     const fallback = hadPages ? Math.round(ratio * last) : Math.min(saved.index, last);
-    this.go(anchor ? this.pages.findIndex(page => page.includes(anchor)) : fallback);
+    const pageIndex = anchor ? this.pages.findIndex(page => page.includes(anchor)) : fallback;
+    const target = marked ? this.headings.indexOf(marked) : -1;
+    this.go(pageIndex, 0, this.parts[target]?.page === pageIndex ? target : undefined);
     if (anchor) {
       el.scrollTop = anchor.el.getBoundingClientRect().top - el.getBoundingClientRect().top + saved.scroll;
       this.updateScroll();
@@ -454,26 +501,31 @@ class Stage extends Component {
       el.querySelector('img')?.getAttribute('alt') || '';
   }
 
-  private go(i: number, scroll = 0) {
+  private go(i: number, scroll = 0, target?: number) {
     if (!this.groups || !this.pages[i] || !this.content) return;
     for (const b of this.pages[this.index] ?? []) b.el.classList.add('sm-off');
     this.index = i;
     for (const b of this.pages[i]) b.el.classList.remove('sm-off');
     this.content.scrollTop = scroll === Infinity ? this.content.scrollHeight : scroll;
-    let section = 0;
-    while (section + 1 < this.parts.length && this.parts[section + 1].page <= i) section++;
+    this.marked?.classList.remove('sm-target');
+    this.marked = undefined;
+    const first = this.firstSection[i];
+    const section = target ?? (this.parts[first]?.page === i ? first : Math.max(0, first - 1));
+    if (target !== undefined && target !== first) {
+      this.marked = this.headings[target];
+      this.marked.classList.add('sm-target');
+      this.content.scrollTop = this.marked.getBoundingClientRect().top - this.content.getBoundingClientRect().top;
+    }
     const elapsed = this.watch.read().elapsed;
     this.ledger.move(section, elapsed);
     this.tick(elapsed);
-    const jump = this.drawer.querySelector<HTMLButtonElement>('.sm-jump');
-    if (jump) jump.disabled = !this.parts.some(p => p.page > i);
+    if (this.jump) this.jump.disabled = section + 1 >= this.parts.length;
     this.preview.textContent = this.prefs.preview && this.pages[i+1]?.[0] ? this.excerpt(this.pages[i+1][0]).split('\n')[0] : '';
     this.counter.textContent = (i + 1) + ' / ' + this.pages.length;
     this.progress.style.setProperty('--sm-complete', (100 * (i + 1) / this.pages.length) + '%');
     this.updateScroll();
     this.drawer.querySelector('[aria-current]')?.removeAttribute('aria-current');
     this.drawer.children[i + 1]?.setAttribute('aria-current', 'page');
-    Array.from(this.drawer.children).forEach((el, n) => el.classList.toggle('sm-past', n > 0 && n <= i));
     this.idle();
   }
 

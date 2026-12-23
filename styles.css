@@ -1,3 +1,7 @@
+.modal-container.stage-mode-modal { padding: 0; transform: none; }
+.modal-container.stage-mode-modal > .modal-bg,
+.modal-container.stage-mode-modal > .modal { display: none; }
+
 .stage-mode-overlay {
   --sm-bg: #FAF8F3;
   --sm-ink: #24211D;
@@ -588,14 +592,15 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 }
 .stage-mode-overlay .sm-drawer .sm-label {flex-wrap:wrap;}
 .stage-mode-overlay .sm-plan-note {flex-basis:100%;font-size:14px;color:var(--sm-rust);}
-.stage-mode-overlay .sm-drawer .sm-past span:first-child::before {content:'✓ ';font-size:.75em;color:var(--sm-green);}
-.stage-mode-overlay .sm-drawer button.sm-past {grid-template-columns:4ch minmax(0,1fr) auto;}
+.stage-mode-overlay .sm-drawer button:has(~ [aria-current]) span:first-child::before {content:'✓ ';font-size:.75em;color:var(--sm-green);}
+.stage-mode-overlay .sm-drawer button:has(~ [aria-current]) {grid-template-columns:4ch minmax(0,1fr) auto;}
 .stage-mode-overlay .sm-cue {overflow-wrap:anywhere;}
 .stage-mode-overlay .stage-mode-content .sm-cue {white-space:normal;}
 .stage-mode-overlay .sm-bible :is(.callout-content,.callout-title-inner) {min-width:0;}
 .stage-mode-overlay .sm-menu .sm-actions button:disabled {opacity:.55;}
 
-.callout[data-callout="bibel"] { --callout-icon: lucide-book-open; }
+.stage-mode-overlay .sm-bible { --callout-icon: lucide-book-open; }
+.stage-mode-overlay .sm-target { box-shadow: inset 4px 0 var(--sm-green); background: var(--text-highlight-bg); }
 .stage-mode-overlay .sm-bible .callout-title {
   display:flex;
   align-items:baseline;
@@ -648,4 +653,10 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   max-width:100%;
   height:auto;
   object-fit:contain;
+}
+
+/* The vault may be dark while the speaker's paper is light, or vice versa. */
+.stage-mode-overlay .stage-mode-content .callout {
+  --callout-blend-mode: normal;
+  mix-blend-mode: normal;
 }

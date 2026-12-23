@@ -70,7 +70,7 @@ Welche Zusage haben wir gerade gelesen?
 **Was nehmen wir mit?**
 ```
 
-**Bibeltexte** verwendet standardmäßig nur bewusst gesetzte `[!bibel]`-Callouts (B2). Die zusätzliche automatische Erkennung findet ausgeschriebene deutsche Buchnamen mit Kapitel und Vers in normalem Text, etwa `Psalm 37:10, 11` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt. Für B1 nur die automatische Erkennung einschalten, für B3 beide. Es werden keine Bibeltexte heruntergeladen.
+**Bibeltexte** verwendet standardmäßig nur bewusst gesetzte `[!bibel]`-Callouts. Die zusätzliche automatische Erkennung findet ausgeschriebene deutsche Buchnamen mit Kapitel und Vers in normalem Text, etwa `Psalm 37:10, 11` oder `Lies Jesaja 41:10`. Links, Code und bestehende Callouts bleiben unberührt. Beide Schalter lassen sich unabhängig voneinander verwenden. Es werden keine Bibeltexte heruntergeladen.
 
 ### Bibelverse aus dem Vault einbetten
 
@@ -92,7 +92,7 @@ Unter **Einstellungen → Stage Mode → Sync Engine pausieren** kannst du den A
 
 **Regiehinweise** erkennen `[Pause]`, `[Bild 1]`, `[Bild links]`, `[Bild rechts]`, `[Danke für das Bild]`, `[Umblättern]`, `[Interview]`, `[Loben]`, `[Video]`, `[Frage]`, `[Warten]`, `[Betonen]` und `[Blickkontakt]`. Sie lösen keine Wiedergabe aus. Automatische Umbrüche halten kurze Listen und alleinstehende Hinweise möglichst beim folgenden Inhalt. Die optionale Vorschau zeigt den Anfang der nächsten Seite.
 
-**Zeitplanung** liest Minuten in Klammern am Ende von `##`-Überschriften. Bei Zeitangaben oder während einer Probe beginnt jeder Hauptpunkt auf einer eigenen Seite, auch in Auto und --- . Der erste Abschnitt umfasst auch die Einleitung davor. Die große Uhr gilt für den gesamten Vortrag. Die zweite Zeile zeigt die Zeit bis zum geplanten Abschnittsende. „Start +00:34“ bedeutet 34 Sekunden später begonnen, „Start −00:34“ entsprechend früher. Nach Überschreiten des Endpunkts erscheint ein Plus. Die Gliederung nennt die Budgets und bietet den Sprung zum nächsten Hauptpunkt. Blättern setzt die Gesamtzeit nie zurück.
+**Zeitplanung** liest Minuten in Klammern am Ende von `##`-Überschriften. Bei Zeitangaben oder während einer Probe beginnt jeder Hauptpunkt auf einer eigenen Seite, auch in Auto und --- . Der erste Abschnitt umfasst auch die Einleitung davor. Die große Uhr gilt für den gesamten Vortrag. Die zweite Zeile zeigt die Zeit bis zum geplanten Abschnittsende. „Start +00:34“ bedeutet 34 Sekunden später begonnen, „Start −00:34“ entsprechend früher. Nach Überschreiten des Endpunkts erscheint ein Plus. Die Gliederung nennt die Budgets und bietet den Sprung zum nächsten Hauptpunkt. Liegen in Auto oder `---` mehrere Hauptpunkte auf einer Seite, nennt die Gliederung alle Titel. **Nächster Hauptpunkt** hebt die nächste Überschrift auf derselben Seite hervor. Blättern setzt die Gesamtzeit nie zurück.
 
 **Aa → Probe starten** setzt den Timer zurück, springt zum Anfang und startet die Messung. Pausen über die Uhr zählen nicht. Beim Zurückblättern wird weitere Zeit dem jeweiligen Abschnitt zugerechnet. **Aa → Probe beenden** oder zweimal Esc öffnet die Tabelle mit Soll, Ist und Differenz. Über **Schließen** gelangst du zurück. Ohne aktivierte Speicherung verschwindet das Ergebnis beim Schließen. Mit Speicherung siehst du unter **Aa → Verlauf** die letzten drei Proben zum Vergleich, einschließlich Abschnittstiteln und Datum. Diese Daten liegen im lokalen Speicher unter Vaultname und Notizpfad. **Verlauf löschen** löscht die Einträge dieser Notiz nach Bestätigung. Abschalten der Speicherung gilt sofort, auch für eine laufende Probe. Bestehende Daten bleiben erhalten.
 
@@ -100,7 +100,7 @@ Unter **Einstellungen → Stage Mode → Sync Engine pausieren** kannst du den A
 
 ### Einstellungen pro Notiz
 
-Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben. Nicht angegebene Optionen stammen aus den Plugin-Einstellungen. Die Verlaufsspeicherung ist aus Datenschutzgründen ausschließlich dort einstellbar. Bei sofortiger Wiederaufnahme innerhalb von fünf Minuten gelten die Sitzungsoptionen weiter.
+Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben. Fehlende oder ungültige Optionen stammen aus den Plugin-Einstellungen. Die Verlaufsspeicherung ist aus Datenschutzgründen ausschließlich dort einstellbar. Bei Wiederaufnahme innerhalb von fünf Minuten bleiben Position und Timer auch nach Änderungen der Plugin-Einstellungen erhalten. Sitzungsoptionen gelten weiter, solange der jeweilige Wert aus Vault und Notiz gleich bleibt.
 
 | Schlüssel | Bedeutung |
 | --- | --- |
@@ -172,7 +172,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.4.0.zip`. Es enthält den vollständigen Plugin-Ordner. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.4.1.zip`. Es enthält den vollständigen Plugin-Ordner. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 
@@ -181,6 +181,7 @@ Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausf�
 | Befehl | Wirkung |
 | --- | --- |
 | `npm test` | Typprüfung und Tests zu Seiten und Zeitplanung |
+| `npm run verify` | Paket bauen und alle Tests einschließlich Deployment und Browsern ausführen |
 | `npm run build` | Nur main.js erzeugen |
 | `npm run package` | Prüfen, bauen und portables ZIP unter releases erzeugen |
 | `npm run deploy` | Prüfen, bauen, sichern, installieren. Standardmäßig manuell neu laden |
@@ -212,4 +213,4 @@ Unter Windows sind Pfade wie `C:/Users/Name/Documents/Notes` möglich. Der Name 
 
 Sicherungen stehen unter `releases/<Vault-Kennung>/` mit Zeitstempel und Versionsnummer. Ein Rollback sichert bei eingeschalteter Sicherung auch den vorherigen Stand. Identische Pakete erzeugen keine weitere Sicherung. Bei einer unvollständigen Installation bricht das Skript ab, damit du die vorhandenen Dateien prüfen kannst. Es betrifft nur die drei installierten Dateien, nicht Quellcode, Einstellungen oder Notizen. Vor einem Rollback den Watcher beenden.
 
-Weitere Prüfungen: `npm run test:deploy` verwendet temporäre Vaults. Für `npm run test:ui` vorher `npx playwright install webkit chromium` ausführen. Die UI-Tests verwenden die Plugin-Logik mit einer nachgebildeten Obsidian-Umgebung.
+Weitere Prüfungen: `npm run test:deploy` verwendet temporäre Vaults. Für `npm run test:ui` vorher `npx playwright install webkit chromium` ausführen. Auf dem Mac kann bei fehlendem Playwright-Chromium auch das installierte Google Chrome verwendet werden. Die UI-Tests verwenden die Plugin-Logik mit einer nachgebildeten Obsidian-Umgebung. GitHub Actions führt `npm run verify` bei Pull Requests und Änderungen auf `main` aus. Der Workflow installiert nichts im eigenen Vault und veröffentlicht keine Pakete.

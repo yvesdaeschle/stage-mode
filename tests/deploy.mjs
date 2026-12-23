@@ -21,6 +21,11 @@ try {
   const read = name => readFileSync(css(name),'utf8');
   assert.equal(run('update').status,0);
   const old = read('First');
+  const manifest = readFileSync(path('manifest.json'),'utf8');
+  writeFileSync(path('manifest.json'),JSON.stringify({id:'stage-mode'}));
+  assert.notEqual(run('update').status,0);
+  assert.equal(readFileSync(path('First','.obsidian/plugins/stage-mode/manifest.json'),'utf8'),manifest);
+  writeFileSync(path('manifest.json'),manifest);
   writeFileSync(path('styles.css'),'/* next */');
   assert.equal(run('deploy','--vault','Second').status,0);
   assert.equal(read('First'),old);

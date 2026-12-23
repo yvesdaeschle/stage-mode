@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
@@ -39,19 +40,22 @@ function setup() {
       <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
       <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
       <div class="callout" data-callout="bibel"><div class="callout-title"><span class="callout-icon"></span>Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p><span class="internal-embed"></span></div></div>
-      <p>[Pause]</p><p>Lies Psalm 37:10, 11</p><p><a href="#link">Link</a></p>
+      <p>[Pause]</p><p>Lies 5. Mose 6:5</p><p>Lies Psalm 37:10, 11</p><p><a href="#link">Link</a></p>
       <h2>Ein zweiter sehr langer Hauptgedanke (3 Min.)</h2><p>Schluss</p>`}}});
   window.module={exports:{}};
 }
 const sizes = [[320,568],[360,780],[375,667],[375,812],[393,852],[402,874],[414,896],[428,926],[390,844],[430,932],[440,956],[507,768],[600,900],[678,1024],[744,1133],[768,1024],[810,1080],[820,1180],[834,1112],[834,1194],[834,1210],[1024,1366],[1032,1376],[1280,720],[1440,900],[1920,1080]];
 for(const engine of [webkit,chromium]) {
-  const browser=await engine.launch(engine===chromium && process.env.CHANNEL ? {channel:process.env.CHANNEL}: {});
+  const channel = process.env.CHANNEL || (process.platform === 'darwin' &&
+    !existsSync(chromium.executablePath()) && existsSync('/Applications/Google Chrome.app') ? 'chrome' : undefined);
+  const browser=await engine.launch(engine===chromium && channel ? {channel}: {});
   try {
     const page=await browser.newPage({hasTouch:true});
     const errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
     await page.route('https://stage.test/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><style>*{box-sizing:border-box}button{display:inline-flex;align-items:center;justify-content:center}svg{width:18px;height:18px}h2{font-size:1.35em}body{margin:0}</style>'}));
     await page.goto('https://stage.test/');
+    await page.addStyleTag({content:'.callout{mix-blend-mode:var(--callout-blend-mode,lighten)}'});
     await page.addStyleTag({path:'styles.css'});
     await page.evaluate(setup);
     await page.addScriptTag({content:outputFiles[0].text});
@@ -65,6 +69,7 @@ for(const engine of [webkit,chromium]) {
     const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
     const menu = () => click('header button');
     assert.equal(await page.locator('.sm-bible .lucide-book-open').count(),1);
+    assert.equal(await page.locator('.sm-bible').evaluate(el=>getComputedStyle(el).mixBlendMode),'normal');
     await page.evaluate(()=>{
       const s=plugin.stage;
       const before=s.pages;
@@ -112,7 +117,8 @@ for(const engine of [webkit,chromium]) {
     if(process.env.SHOTS)await page.screenshot({path:'/tmp/menu-'+engine.name()+'.png'});
     await page.locator('.sm-menu summary').tap();
     await page.getByText('Bibelstellen automatisch erkennen',{exact:true}).tap(); await check();
-    assert.equal(await page.locator('.sm-read').count(),1);
+    assert.equal(await page.locator('.sm-read').count(),2);
+    assert.equal(await page.locator('.sm-read').first().textContent(),'Lies 5. Mose 6:5');
     await label('Disposition'); await check();
     assert.ok(await page.locator('.sm-folded').count());
     await label('Kurzfassung'); await check();
@@ -207,6 +213,64 @@ for(const engine of [webkit,chromium]) {
       openStage();await turn();manager.enabledPlugins.clear();plugin.close();await turn();
       if(manager.plugins[id])throw Error('User disabled plugin restarted');
     });
+    // Exercise the same TFile identity and settings merge used on immediate reopen.
+    await page.evaluate(()=>{
+      const file={path:'Resume.md'};
+      plugin.app.workspace.getActiveViewOfType=()=>({file,containerEl:document.body,editor:{getValue:()=>'Test'}});
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'auto',stage:{plan:false,progress:'invalid'}}});
+      plugin.settings.prefs.pauseSync=false;
+      openStage();
+    });
+    await check();
+    await page.setViewportSize({width:1280,height:900});
+    await page.evaluate(()=>{
+      const s=plugin.stage;
+      const group=s.content.firstElementChild;
+      group.innerHTML='<h2>A</h2><p>Text</p><h2>B</h2><h2>C</h2>';
+      s.groups=[Array.from(group.children)];
+      s.layout();
+      if(s.pages.length!==1 || !s.drawer.textContent.includes('A · B · C'))throw Error('Missing headings');
+      for(const title of ['B','C']){
+        s.panel(s.drawer);
+        s.jump.click();
+        s.layout();
+        if(s.content.querySelector('.sm-target')?.textContent!==title)throw Error('Skipped heading '+title);
+      }
+      if(!s.jump.disabled)throw Error('Jump past final heading');
+    });
+    await page.evaluate(()=>plugin.stage.render());
+    await check();
+    await page.evaluate(async()=>{
+      const s=plugin.stage;
+      s.prefs.preview=false;
+      s.mode='h2';s.layout();s.go(1);
+      s.watch.reset(true);
+      s.requestExit();s.requestExit();
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{plan:false,progress:'invalid'}}});
+      plugin.settings.prefs.progress=false;
+      await plugin.settings.save();
+      openStage();
+    });
+    await check();
+    await page.evaluate(()=>{
+      const s=plugin.stage;
+      if(s.prefs.progress || s.prefs.preview || !s.watch.read().running)throw Error('Resume lost preferences or timer');
+      if(s.index!==1 || !s.pages[s.index].some(b=>b.el.textContent.includes('zweiter')))throw Error('Resume lost position');
+      s.watch.stop();
+    });
+    // Resize and font events also repaint the clock. Wait for the viewport to settle.
+    await page.waitForTimeout(400);
+    await page.evaluate(()=>{
+      window.ticks=0;
+      const s=plugin.stage;
+      const tick=s.tick.bind(s);
+      s.tick=ms=>{window.ticks++;tick(ms)};
+    });
+    await page.waitForTimeout(1100);
+    assert.equal(await page.evaluate(()=>window.ticks),0);
+    await page.evaluate(()=>plugin.stage.watch.reset(true));
+    await page.waitForFunction(()=>plugin.stage.clock.textContent==='00:01');
+    await page.evaluate(()=>plugin.close());
     console.log(engine.name(),'layout, cards, lock, rehearsal and history passed');
   } finally {await browser.close()}
 }

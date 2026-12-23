@@ -75,6 +75,7 @@ export function setupMenu(root: HTMLElement, menu: HTMLElement, override: unknow
     const group = row(name);
     for (const option of Object.keys(options) as Prefs[K][]) {
       const item = button(group, field === 'breaks' ? String(options[option]) : option, () => {
+        if ((field === 'breaks' ? mode : prefs[field]) === option) return;
         const previous = mode;
         if (field === 'breaks') mode = option as Mode;
         if (field !== 'breaks' || !localBreaks) prefs[field] = option;

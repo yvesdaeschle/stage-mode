@@ -28,8 +28,8 @@ export const defaults: Options = { plan:true, outline:true, bible:true, cues:tru
   pauseSync:false, warning:120, awake:true, appearance:true, autoBible:false, progress:true, clock:true, highlight:true, links:true, reset:true, exit:true, preview:false, practice:true, history:false, lock:false, view:'Manuskript' };
 
 export const keys = Object.keys(switches) as (keyof typeof switches)[];
-export function options(saved: Partial<Options> | null) {
-  const result = { ...defaults };
+export function options(saved: Partial<Options> | null, base: Options = defaults) {
+  const result = { ...base };
   for (const k of keys) if (typeof saved?.[k] === 'boolean') result[k] = saved[k]!;
   if (typeof saved?.warning === 'number' && Number.isFinite(saved.warning) && saved.warning >= 0)
     result.warning = saved.warning;
@@ -44,10 +44,22 @@ export class StageSettings extends PluginSettingTab {
   display() {
     this.containerEl.empty();
     this.containerEl.createEl('p', {text:'Gilt ab dem nächsten Öffnen. Im Aa-Menü kannst du die aktuelle Sitzung anpassen.'});
+    const heading = (name: string) => this.containerEl.createEl('h3', { text: name });
+    heading('Darstellung');
     new Setting(this.containerEl).setName('Startansicht').addDropdown(d => {
       for (const view of views) d.addOption(view, view);
       d.setValue(this.prefs.view).onChange(async v => { this.prefs.view = v as View; await this.save(); });
     });
+    const toggles = (...names: (keyof typeof switches)[]) => {
+      for (const k of names) {
+        const [name, desc] = switches[k];
+        new Setting(this.containerEl).setName(name).setDesc(desc).addToggle(t =>
+          t.setValue(this.prefs[k]).onChange(async value => { this.prefs[k] = value; await this.save(); }));
+      }
+    };
+    toggles('smart', 'preview', 'progress', 'highlight', 'awake');
+    heading('Zeit und Gliederung');
+    toggles('clock', 'plan', 'outline');
     new Setting(this.containerEl).setName('Warnung vor Ablauf').setDesc('Restzeit in Sekunden. 0 deaktiviert die Vorwarnung.').addText(t => {
       t.setValue(String(this.prefs.warning));
       t.inputEl.type = 'number';
@@ -58,10 +70,13 @@ export class StageSettings extends PluginSettingTab {
         await this.save();
       });
     });
-    for (const k of keys) {
-      const [name, desc] = switches[k];
-      new Setting(this.containerEl).setName(name).setDesc(desc).addToggle(t =>
-        t.setValue(this.prefs[k]).onChange(async value => { this.prefs[k] = value; await this.save(); }));
-    }
+    heading('Bibel und Regie');
+    toggles('bible', 'autoBible', 'cues');
+    heading('Probe');
+    toggles('practice', 'history');
+    heading('Sperre');
+    toggles('lock', 'appearance', 'links', 'reset', 'exit');
+    heading('Integration');
+    toggles('pauseSync');
   }
 }
