@@ -68,6 +68,27 @@ export default class StageMode extends Plugin {
     };
     this.addCommand({ id: 'open', name: 'Stage Mode öffnen', callback: open });
     this.addRibbonIcon('presentation', 'Stage Mode öffnen', open);
+    if (typeof this.registerObsidianProtocolHandler === 'function') {
+      this.registerObsidianProtocolHandler('stage-mode-reload', () => {
+        if (this.stage) {
+          new Notice('Stage Mode läuft noch. Bitte zuerst beenden.');
+          return;
+        }
+        const plugins = (this.app as unknown as { plugins?: {
+          disablePlugin?: (id: string, save?: boolean) => Promise<void>;
+          enablePlugin?: (id: string, save?: boolean) => Promise<boolean>;
+        } }).plugins;
+        if (typeof plugins?.disablePlugin !== 'function' || typeof plugins.enablePlugin !== 'function') return;
+        const disable = plugins.disablePlugin.bind(plugins);
+        const enable = plugins.enablePlugin.bind(plugins);
+        window.setTimeout(() => {
+          void (async () => {
+            await disable('stage-mode', false);
+            await enable('stage-mode', false);
+          })();
+        }, 0);
+      });
+    }
   }
 
   private close() {

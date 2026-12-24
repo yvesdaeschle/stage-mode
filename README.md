@@ -231,7 +231,7 @@ Fertige Pakete findest du unter [GitHub Releases](https://github.com/yvesdaeschl
 
 ### Build und Aktualisierung
 
-Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausführen. Für automatisches Neuladen muss Obsidian mit dem Ziel-Vault laufen und die Obsidian-CLI verfügbar sein.
+Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausführen. Für automatisches Neuladen muss Obsidian mit dem Ziel-Vault laufen. Das Skript nutzt die Obsidian-CLI; ist sie nicht erreichbar, versucht es das Neuladen über die Obsidian-URI. Ohne laufendes Obsidian werden die Dateien trotzdem installiert und du lädst das Plugin manuell neu.
 
 | Befehl | Wirkung |
 | --- | --- |
@@ -240,8 +240,8 @@ Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausf�
 | `npm run verify` | Alle Tests einschließlich Deployment und Browsern ausführen und erst danach das ZIP erstellen |
 | `npm run build` | Nur main.js erzeugen |
 | `npm run package` | Prüfen, bauen und portables ZIP unter releases erzeugen |
-| `npm run deploy` | Prüfen, bauen, sichern, installieren. Standardmäßig manuell neu laden |
-| `npm run update` | Zusätzlich über die CLI neu laden |
+| `npm run deploy` | Prüfen, bauen, sichern, installieren und neu laden (über CLI oder URI, sonst Hinweis) |
+| `npm run update` | Gleicher Ablauf wie deploy, für die Aktualisierungs-Skripte |
 | `npm run dev` | Beim Start und bei Änderungen an src, styles.css, manifest.json oder Buildskript aktualisieren. Strg+C beendet die Überwachung |
 | `npm run rollback` | Letzte Sicherung des gewählten Vaults wiederherstellen und neu laden |
 | `npm run rollback -- --file DATEINAME.zip` | Bestimmte Sicherung aus dem zum Vault gehörenden Unterordner wählen |
@@ -265,7 +265,7 @@ Standardziel ist der Vault `Notes` im Ordner `Documents` des Benutzerkontos. Mit
 }
 ```
 
-Unter Windows sind Pfade wie `C:/Users/Name/Documents/Notes` möglich. Der Name muss mit dem CLI-Vault übereinstimmen. Das Ziel braucht ein bestehendes `.obsidian`-Verzeichnis. Die Schalter steuern Typprüfung, Tests, ZIP-Sicherung und Neuladen. Ein explizites `reload` gilt auch für deploy und rollback. Bei manueller Installation ohne CLI `reload: false` in JSON als `"reload": false` setzen. Der Watcher benötigt zur Erkennung einer laufenden Präsentation immer die CLI. Er wartet während eines Vortrags, ein manuelles Update mit Neuladen bricht in diesem Fall ab. Nach einem Neuladen geht die kurzfristige Wiederaufnahme verloren.
+Unter Windows sind Pfade wie `C:/Users/Name/Documents/Notes` möglich. Der Name muss mit dem gewählten Vault übereinstimmen. Das Ziel braucht ein bestehendes `.obsidian`-Verzeichnis. Die Schalter steuern Typprüfung, Tests, ZIP-Sicherung und Neuladen. `reload` ist standardmäßig aktiv; mit `"reload": false` werden Dateien nur installiert. Ein manuelles Update mit Neuladen bricht ab, während Stage Mode läuft. Der Watcher erkennt einen laufenden Vortrag über die CLI und wartet dann; ohne CLI lehnt das Plugin das Neuladen per URI ab, solange Stage Mode aktiv ist. Nach einem Neuladen geht die kurzfristige Wiederaufnahme verloren. Falls die CLI nicht erreichbar ist und die installierte Version das Neuladen per URI noch nicht kennt, Obsidian nach dem ersten Update einmal neu starten.
 
 Sicherungen stehen unter `releases/<Vault-Kennung>/` mit Zeitstempel und Versionsnummer. Ein Rollback sichert bei eingeschalteter Sicherung auch den vorherigen Stand. Identische Pakete erzeugen keine weitere Sicherung. Bei einer unvollständigen Installation bricht das Skript ab, damit du die vorhandenen Dateien prüfen kannst. Es betrifft nur die drei installierten Dateien, nicht Quellcode, Einstellungen oder Notizen. Vor einem Rollback den Watcher beenden.
 

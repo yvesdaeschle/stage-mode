@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, symlinkSync, cpSync, rmSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync, readFileSync, mkdirSync, symlinkSync, cpSync, rmSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
@@ -7,6 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const root = mkdtempSync(join(tmpdir(),'stage-deploy-'));
 const path = (...args) => join(root,...args);
 const run = (...args) => spawnSync(process.execPath,['deploy.mjs',...args],{cwd:root,encoding:'utf8'});
+const runWith = (env,...args) => spawnSync(process.execPath,['deploy.mjs',...args],
+  {cwd:root,encoding:'utf8',env:{...process.env,...env}});
 let watcher;
 try {
   for (const f of ['deploy.mjs','esbuild.config.mjs','src','styles.css','tsconfig.json','tests','manifest.json'])
@@ -77,6 +79,42 @@ elif test -f fail; then echo 'failed'; else echo 'Reloaded: stage-mode'; fi
     writeFileSync(path('styles.css'),'/* watch */');
     for (let i=0;i<40 && read('First')!=='/* watch */';i++) await sleep(100);
     assert.equal(read('First'),'/* watch */');
+    watcher.kill();
+    watcher = undefined;
+    await sleep(250);
+    // A missing or stale Obsidian CLI must not block installation; reload through the Obsidian URI instead.
+    const bin = path('bin');
+    mkdirSync(bin);
+    const opened = path('opened');
+    const record = `#!/bin/sh\nprintf '%s' "$1" > '${opened}'\n`;
+    for (const name of ['open','xdg-open'])
+      writeFileSync(path('bin',name),record,{mode:0o755});
+    const psRunning = path('bin/ps');
+    writeFileSync(psRunning,'#!/bin/sh\necho /Applications/Obsidian.app/Contents/MacOS/Obsidian\n',{mode:0o755});
+    const deadCli = path('dead-cli');
+    writeFileSync(deadCli,`#!/bin/sh
+echo 'The CLI is unable to find Obsidian. Please make sure Obsidian is running and try again.' >&2
+exit 1
+`,{mode:0o755});
+    const env = {PATH:bin+':'+process.env.PATH};
+    writeFileSync(path('styles.css'),'/* uri */');
+    delete config.reload;
+    config.cli = deadCli;
+    save();
+    const uriResult = runWith(env,'deploy','--vault','Second');
+    assert.equal(uriResult.status,0,uriResult.stderr);
+    assert.equal(read('Second'),'/* uri */');
+    assert.equal(readFileSync(opened,'utf8'),'obsidian://stage-mode-reload?vault=Second');
+    assert.match(uriResult.stderr,/Obsidian CLI unavailable/);
+    // If Obsidian is not running, still install and tell the user to reload manually.
+    rmSync(opened,{force:true});
+    writeFileSync(psRunning,'#!/bin/sh\necho \n',{mode:0o755});
+    writeFileSync(path('styles.css'),'/* manual */');
+    const manualResult = runWith(env,'update');
+    assert.equal(manualResult.status,0,manualResult.stderr);
+    assert.equal(read('First'),'/* manual */');
+    assert.equal(existsSync(opened),false);
+    assert.match(manualResult.stdout,/reload manually/);
   }
   // A failed package must leave the previous installer and all backups intact.
   for (const f of ['package-plugin.mjs','package.json','package-lock.json']) cpSync(f,path(f));

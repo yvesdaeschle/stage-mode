@@ -33,6 +33,7 @@ function setup() {
     addCommand(c){window.openStage=c.callback}
     addSettingTab(tab){this.settings=tab}
     addRibbonIcon(){}
+    registerObsidianProtocolHandler(action,handler){(window.protocol??={})[action]=handler}
   }
   window.platform = {isMobile:false,isPhone:false};
   class Modal {
@@ -68,6 +69,16 @@ for(const engine of [webkit,chromium]) {
     await page.evaluate(async()=>{
       window.plugin=new module.exports.default();
       await plugin.onload();
+      window.reloadCalls=[];
+      plugin.app.plugins={
+        async disablePlugin(id,save){window.reloadCalls.push(['disable',id,save])},
+        async enablePlugin(id,save){window.reloadCalls.push(['enable',id,save]);return true}
+      };
+      window.protocol['stage-mode-reload']();
+      await new Promise(r=>setTimeout(r,20));
+      if(JSON.stringify(window.reloadCalls)!==JSON.stringify([['disable','stage-mode',false],['enable','stage-mode',false]]))
+        throw Error('URI reload failed: '+JSON.stringify(window.reloadCalls));
+      window.reloadCalls=[];
       platform.isMobile=platform.isPhone=true;
       window.hideNavCalls=0;
       window.restoreNavCalls=0;
@@ -76,6 +87,11 @@ for(const engine of [webkit,chromium]) {
         restoreNavigation(){window.restoreNavCalls++;document.body.classList.remove('is-hidden-nav')}
       };
       openStage();
+    });
+    await page.evaluate(async()=>{
+      window.protocol['stage-mode-reload']();
+      await new Promise(r=>setTimeout(r,20));
+      if(window.reloadCalls.length)throw Error('URI reload during active Stage Mode');
     });
     const check = async () => {
       await page.waitForFunction(()=>window.plugin.stage.groups,undefined,{timeout:3500});

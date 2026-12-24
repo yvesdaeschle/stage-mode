@@ -26,16 +26,47 @@ const plugins = join(settings, 'plugins');
 const target = join(plugins,'stage-mode');
 const id = createHash('sha256').update(vault).digest('hex').slice(0,10);
 const releases = join('releases',id);
-const reload = config.reload ?? action !== 'deploy';
+const reload = config.reload ?? true;
 const automatic = action === 'dev';
 const cli = (...params) => execFileSync(config.cli || 'obsidian', ['vault='+name, ...params],
-  {encoding:'utf8',timeout:15000}).trim();
-const busy = () => {
-  if (!reload && !automatic) return false;
-  const result = cli('eval','code=JSON.stringify([app.vault.adapter.basePath,!!app.plugins.plugins["stage-mode"]?.stage,app.vault.configDir])');
-  const [path, active, dir] = JSON.parse(result.replace(/^=>\s*/, ''));
-  if (resolve(path) !== resolve(vault) || dir !== '.obsidian') throw Error('CLI and target vault do not match.');
-  return active;
+  {encoding:'utf8',timeout:15000,stdio:['ignore','pipe','pipe']}).trim();
+const errorText = error => {
+  const stderr = error?.stderr?.toString().trim();
+  return (stderr || error?.message || String(error)).split(/\r?\n/)[0];
+};
+const cliState = () => {
+  try {
+    const result = cli('eval','code=JSON.stringify([app.vault.adapter.basePath,!!app.plugins.plugins["stage-mode"]?.stage,app.vault.configDir])');
+    const [path, active, dir] = JSON.parse(result.replace(/^=>\s*/, ''));
+    if (resolve(path) !== resolve(vault) || dir !== '.obsidian') throw Error('CLI and target vault do not match.');
+    return { available:true, active:!!active };
+  } catch (error) {
+    if (error?.message === 'CLI and target vault do not match.') throw error;
+    return { available:false, active:false, error:errorText(error) };
+  }
+};
+const obsidianRunning = () => {
+  try {
+    if (process.platform === 'win32') {
+      return /\bobsidian\.exe\b/i.test(execFileSync('tasklist',{encoding:'utf8',timeout:5000}));
+    }
+    const out = execFileSync('ps',['-A','-o','comm='],{encoding:'utf8',timeout:5000});
+    return out.split(/\r?\n/).some(line => /(?:^|\/)obsidian$/i.test(line.trim()));
+  } catch {
+    return false;
+  }
+};
+const reloadViaUri = () => {
+  if (!obsidianRunning()) return false;
+  try {
+    const url = `obsidian://stage-mode-reload?vault=${encodeURIComponent(name)}`;
+    const command = config.open || (process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open');
+    const params = process.platform === 'win32' && !config.open ? ['/c','start','',url] : [url];
+    execFileSync(command, params, {stdio:'ignore',timeout:10000});
+    return true;
+  } catch {
+    return false;
+  }
 };
 const run = (...args) => execFileSync(process.execPath, args, {stdio:'inherit'});
 async function readFiles(dir) {
@@ -62,7 +93,9 @@ async function install(values, written = []) {
   }
 }
 async function update() {
-  if (busy()) return false;
+  const probe = () => reload || automatic ? cliState() : { available:true, active:false };
+  let status = probe();
+  if (status.available && status.active) return false;
   let next;
   if (action === 'rollback') {
     const list = (await readdir(releases)).filter(f => f.endsWith('.zip')).sort();
@@ -84,7 +117,8 @@ async function update() {
     console.log('No changes in the package.');
     return true;
   }
-  if (busy()) return false;
+  status = probe();
+  if (status.available && status.active) return false;
   if (old && !unchanged) {
     const previous = validate(old);
     if (config.backup !== false) {
@@ -95,7 +129,7 @@ async function update() {
     }
   }
   const written = [];
-  let attemptedReload = false;
+  let attemptedReload = false, reloadMode = 'manual', cliWarning = '';
   function reloadPlugin() {
     const result = cli('plugin:reload','id=stage-mode');
     if (!/Reloaded: stage-mode/i.test(result)) throw Error(result || 'Reload failed.');
@@ -103,16 +137,24 @@ async function update() {
   try {
     if (!unchanged) await install(next, written);
     if (reload) {
-      if (busy()) throw Error('Talk started. Reload aborted.');
-      attemptedReload = true;
-      reloadPlugin();
+      const state = probe();
+      if (state.available && state.active) throw Error('Talk started. Reload aborted.');
+      if (state.available) {
+        attemptedReload = true;
+        reloadPlugin();
+        reloadMode = 'cli';
+      } else {
+        cliWarning = state.error;
+        reloadMode = reloadViaUri() ? 'uri' : 'manual';
+      }
     }
   } catch (error) {
     if (written.length && old) {
       await install(old);
       if (attemptedReload) {
         try {
-          if (busy()) throw Error('Talk is running.');
+          const state = probe();
+          if (state.available && state.active) throw Error('Talk is running.');
           reloadPlugin();
         } catch (recovery) {
           console.error('Files restored. Please reload the plugin manually.', recovery.message);
@@ -123,7 +165,13 @@ async function update() {
     }
     throw error;
   }
-  console.log('Stage Mode',version,'→',target, reload ? '(reloaded)' : '(reload manually)');
+  if (reloadMode === 'uri') {
+    console.warn('Obsidian CLI unavailable (' + cliWarning + '). Requested reload through Obsidian; restart Obsidian once if the plugin stays unchanged.');
+  } else if (reloadMode === 'manual' && reload) {
+    console.warn('Could not contact Obsidian' + (cliWarning ? ' (' + cliWarning + ')' : '') + '. Reload the plugin manually or restart Obsidian.');
+  }
+  console.log('Stage Mode',version,'→',target,
+    reloadMode === 'cli' ? '(reloaded)' : reloadMode === 'uri' ? '(reload requested)' : '(reload manually)');
   return true;
 }
 if (automatic) {
