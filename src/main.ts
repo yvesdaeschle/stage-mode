@@ -472,10 +472,18 @@ class Stage extends Component {
     area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
   }
 
+  private viewportBaseline = 0;
+
   private keyboardInset() {
     const viewport = this.win.visualViewport;
     if (!viewport || (viewport.scale ?? 1) > 1.01) return 0; // pinch zoom is not a keyboard
-    return Math.max(0, this.win.innerHeight - viewport.height);
+    // Android shrinks innerHeight together with the visual viewport when the keyboard
+    // opens, so innerHeight - viewport.height would stay 0. Compare against the
+    // layout height seen with no note focused instead.
+    const focused = this.doc.activeElement?.matches('textarea.sm-note-input');
+    this.viewportBaseline = focused ?
+      Math.max(this.viewportBaseline, this.win.innerHeight) : this.win.innerHeight;
+    return Math.max(0, this.viewportBaseline - viewport.height);
   }
 
   private viewportKey = '';
@@ -489,7 +497,9 @@ class Stage extends Component {
     const viewport = this.win.visualViewport;
     const zoomed = !!viewport && (viewport.scale ?? 1) > 1.01;
     const height = viewport && !zoomed && viewport.height > 0 ? viewport.height : this.win.innerHeight;
-    const top = viewport && !zoomed ? viewport.offsetTop : 0;
+    // iOS anchors fixed elements to the visual viewport, so the engine already applies
+    // offsetTop there; adding it again would push the overlay down behind the keyboard.
+    const top = viewport && !zoomed && !Platform.isIosApp ? viewport.offsetTop : 0;
     // Viewport events fire every frame while the keyboard slides or the page pans. Writing
     // the inherited properties again would restyle the whole manuscript each time.
     const key = height + ',' + top;
@@ -516,8 +526,14 @@ class Stage extends Component {
     const boxRect = box.getBoundingClientRect();
     const margin = 12;
     const top = contentRect.top + margin;
-    const bottom = contentRect.bottom - margin;
-    if (boxRect.top < top) content.scrollTop -= top - boxRect.top;
+    // The keyboard covers everything below the visual viewport, even when the overlay
+    // extends behind it (e.g. while iOS is zoomed in on focus).
+    const viewport = this.win.visualViewport;
+    const bottom = Math.min(contentRect.bottom, viewport ? viewport.height : Infinity) - margin;
+    if (boxRect.height > bottom - top && active.selectionStart >= active.value.length) {
+      if (boxRect.bottom > bottom) content.scrollTop += boxRect.bottom - bottom; // keep the last line visible
+    }
+    else if (boxRect.top < top) content.scrollTop -= top - boxRect.top;
     else if (boxRect.bottom > bottom) content.scrollTop += Math.min(boxRect.bottom - bottom, boxRect.top - top);
     this.updateScroll();
   }
