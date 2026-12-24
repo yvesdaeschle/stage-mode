@@ -582,18 +582,19 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .sm-menu details button[aria-pressed=true]::after {content:'An';font-weight:600;color:var(--sm-green);}
 /* Clock mode is a three-way choice: keep the usual row and put a compact switch beside the label. */
 .stage-mode-overlay .sm-menu details .sm-clock-row {
+  box-sizing:border-box;
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:10px;
   min-height:40px;
-  padding:4px 6px;
+  padding:3px 12px;
 }
 .stage-mode-overlay .sm-menu details .sm-clock-modes {
   display:flex;
   gap:2px;
-  padding:3px;
-  border-radius:12px;
+  padding:2px;
+  border-radius:11px;
   background:var(--sm-surface);
 }
 .stage-mode-overlay .sm-menu details .sm-clock-modes button {

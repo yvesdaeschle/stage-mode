@@ -532,6 +532,13 @@ for(const engine of [webkit,chromium]) {
       return {beside:modes.left>=label.right, inline:modes.top<label.bottom};
     });
     assert.deepEqual(clockLayout,{beside:true,inline:true});
+    assert.equal(await page.locator('.sm-clock-modes').getAttribute('aria-label'),null);
+    const clockPadding = await page.evaluate(()=>{
+      const row=getComputedStyle(document.querySelector('.sm-clock-row'));
+      const button=getComputedStyle(document.querySelector('.sm-menu details > button'));
+      return [row.paddingLeft,row.paddingRight,button.paddingLeft,button.paddingRight];
+    });
+    assert.deepEqual(clockPadding,['12px','12px','12px','12px']);
     assert.deepEqual(await clockModes.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-pressed'))),['false','true','false']);
     assert.ok((await clockModes.evaluateAll(bs=>bs.map(b=>getComputedStyle(b,'::after').content))).every(v=>v==='none'),
       'Uhr-Modi dürfen nicht das Aus/An-Kürzel der Schalter anzeigen');

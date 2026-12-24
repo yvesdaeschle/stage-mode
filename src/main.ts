@@ -291,10 +291,11 @@ class Stage extends Component {
       if (['lock','awake','pauseSync'].includes(key)) continue;
       if (key === 'clock') {
         const row = details.createDiv('sm-clock-row');
-        row.createSpan({cls:'sm-clock-label', text:switches.clock[0]});
+        const label = row.createSpan({cls:'sm-clock-label', text:switches.clock[0]});
+        label.id = 'sm-clock-label';
         const group = row.createDiv('sm-clock-modes');
         group.setAttribute('role', 'group');
-        group.setAttribute('aria-label', switches.clock[0]);
+        group.setAttribute('aria-labelledby', label.id);
         const sync = () => modes.forEach(([mode, item]) => item.setAttribute('aria-pressed', String(this.prefs.clock === mode)));
         const modes = (['timer', 'time', 'off'] as ClockMode[]).map(mode => {
           const item = button(group, clockLabels[mode], () => {
