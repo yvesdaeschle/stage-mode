@@ -13,6 +13,8 @@
   --text-faint: var(--sm-muted);
   --list-marker-color: var(--sm-muted);
   --blockquote-color: var(--sm-ink);
+  --blockquote-background-color: var(--sm-surface);
+  --blockquote-border-color: var(--sm-muted);
   --text-normal: var(--sm-ink);
   --text-muted: var(--sm-muted);
   --background-primary: var(--sm-bg);
@@ -73,6 +75,8 @@
 .stage-mode-overlay .sm-section .sm-off,
 .stage-mode-overlay .sm-list:not(:has(.sm-item:not(.sm-off))) { display: none; }
 .stage-mode-overlay > header {
+  position: relative;
+  z-index: 10;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -123,6 +127,8 @@
 
 .stage-mode-overlay .sm-frame {
   position: relative;
+  z-index: 0;
+  isolation: isolate;
   min-height: 0;
   touch-action: pan-y;
   --sm-footer: clamp(44px, 6vh, 68px);
@@ -135,6 +141,7 @@
   height: 48px;
   pointer-events: none;
   background: linear-gradient(transparent, var(--sm-bg));
+  z-index: 4;
 }
 .stage-mode-overlay .stage-mode-content.markdown-preview-view {
   --font-text-size: var(--sm-size);
@@ -210,10 +217,22 @@
 .stage-mode-overlay .stage-mode-content.markdown-rendered mark :is(strong,em) {
   color: inherit;
 }
+.stage-mode-overlay .stage-mode-content blockquote {
+  background: var(--sm-surface);
+  color: var(--sm-ink);
+  border-inline-start: 3px solid color-mix(in srgb, var(--sm-muted) 55%, transparent);
+  border-radius: 8px;
+  padding: .45em .8em;
+  font-style: normal;
+}
+.stage-mode-overlay .stage-mode-content blockquote :is(p,li) {
+  color: inherit;
+}
 .stage-mode-overlay .sm-frame > button {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 5;
   width: 48px;
   height: 76px;
   font-size: 38px;
@@ -226,6 +245,7 @@
 .stage-mode-overlay .sm-right { right: 0; }
 .stage-mode-overlay .sm-progress {
   position: absolute;
+  z-index: 10;
   bottom: calc(var(--sm-bottom) + 20px);
   left: calc(var(--sm-left) + 4vw);
   right: calc(var(--sm-right) + 4vw);
@@ -245,7 +265,7 @@
   position: absolute;
   background: var(--sm-bg);
   box-shadow: 0 5px 20px #0002, 0 0 0 1px #8884;
-  z-index: 1;
+  z-index: 20;
   overscroll-behavior: contain;
 }
 .stage-mode-overlay .sm-zen {
@@ -433,6 +453,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 }
 .stage-mode-overlay .sm-preview {
   position:absolute;
+  z-index:10;
   bottom:calc(var(--sm-bottom) + 27px);
   inset-inline: max(24px, 11vw);
   text-align:center;
@@ -441,7 +462,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   pointer-events:none;
 }
 .stage-mode-overlay:has(.sm-preview:not([hidden])) .sm-frame { --sm-footer: 60px; }
-.stage-mode-overlay .sm-zen { z-index: 2; }
+.stage-mode-overlay .sm-zen { z-index: 20; }
 .stage-mode-overlay .stage-mode-content .sm-cue {
   font: 600 .8em/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--sm-rust);

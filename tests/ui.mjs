@@ -154,7 +154,22 @@ for(const engine of [webkit,chromium]) {
       assert.deepEqual(problems,[],w+'x'+h+' '+JSON.stringify(problems));
     }
     await page.setViewportSize({width:390,height:844});
-    await page.evaluate(()=>{plugin.stage.layout()});
+    const stacking=await page.evaluate(()=>{
+      const s=plugin.stage, style=document.createElement('style');
+      style.textContent='.stage-mode-content .callout,.stage-mode-content blockquote{position:relative;z-index:2}';
+      document.head.append(style);
+      s.layout();if(s.menu.hidden)s.panel(s.menu);
+      const menu=s.menu.getBoundingClientRect(), callout=document.querySelector('.callout').getBoundingClientRect();
+      const left=Math.max(menu.left,callout.left), right=Math.min(menu.right,callout.right);
+      const top=Math.max(menu.top,callout.top), bottom=Math.min(menu.bottom,callout.bottom);
+      const hit=(right>left&&bottom>top)&&document.elementFromPoint((left+right)/2,(top+bottom)/2);
+      return {menuZ:getComputedStyle(s.menu).zIndex,frameZ:getComputedStyle(s.frame).zIndex,
+        isolation:getComputedStyle(s.frame).isolation,hitMenu:!!hit?.closest?.('.sm-menu')};
+    });
+    assert.equal(stacking.menuZ,'20');
+    assert.equal(stacking.frameZ,'0');
+    assert.equal(stacking.isolation,'isolate');
+    assert.equal(stacking.hitMenu,true);
     if(process.env.SHOTS)await page.screenshot({path:'/tmp/menu-'+engine.name()+'.png'});
     await page.locator('.sm-menu summary').tap();
     await page.getByText('Bibelstellen automatisch erkennen',{exact:true}).tap(); await check();
@@ -260,17 +275,26 @@ for(const engine of [webkit,chromium]) {
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{view:'Disposition',bible:false}}});
-      window.fixture='<h2>A</h2><div class="callout" data-callout="warning"><div class="callout-title">Achtung</div><div class="callout-content">Text</div></div><h2>B</h2><a href="#photo"><img alt="Foto" width="100" height="80"></a>';
+      const themeStyle=document.createElement('style');
+      themeStyle.textContent='body{--blockquote-background-color:#13211e;--blockquote-color:#fff}.markdown-rendered blockquote{position:relative;z-index:2;background-color:var(--blockquote-background-color);color:var(--blockquote-color)}';
+      document.head.append(themeStyle);
+      window.fixture='<h2>A</h2><div class="callout" data-callout="warning"><div class="callout-title">Achtung</div><div class="callout-content">Text</div></div><blockquote><p>Zitat</p></blockquote><h2>B</h2><a href="#photo"><img alt="Foto" width="100" height="80"></a>';
       openStage();
     });
     await check();
-    for (const [paper,theme,ink] of [['Dunkel','theme-light','rgb(232, 230, 225)'],['Hell','theme-dark','rgb(28, 28, 30)']]) {
+    for (const [paper,theme,ink,surface] of [
+      ['Papier','theme-light','rgb(36, 33, 29)','rgb(241, 236, 225)'],
+      ['Dunkel','theme-light','rgb(232, 230, 225)','rgb(35, 37, 42)'],
+      ['Hell','theme-dark','rgb(28, 28, 30)','rgb(242, 242, 247)']
+    ]) {
       await page.evaluate(([paper,theme])=>{
         document.body.className=theme;
         plugin.stage.root.dataset.paper=paper;
       },[paper,theme]);
       assert.ok(await page.locator('.callout-content').isVisible());
       assert.equal(await page.locator('.callout-content').evaluate(el=>getComputedStyle(el).color),ink);
+      assert.equal(await page.locator('blockquote').evaluate(el=>getComputedStyle(el).backgroundColor),surface);
+      assert.equal(await page.locator('blockquote p').evaluate(el=>getComputedStyle(el).color),ink);
     }
     for (const [target,dx,index,locked] of [
       ['.callout-content',-100,1,false],['img',100,0,false],
