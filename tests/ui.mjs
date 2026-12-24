@@ -441,7 +441,17 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await input.inputValue(),'Bisher');
     const openBox=await noteBox.boundingBox();
     assert.ok(Math.abs(openBox.y-beforeBox.y)<1 && Math.abs(openBox.height-beforeHeight)<1);
-    const popupHeight=(await popup.boundingBox()).height;
+    assert.equal(await popup.getAttribute('aria-label'),null);
+    assert.equal(await input.getAttribute('aria-label'),null);
+    const beforeDrag=await popup.boundingBox();
+    const head=await popup.locator('.sm-note-head').boundingBox();
+    await page.mouse.move(head.x+20,head.y+10);
+    await page.mouse.down();
+    await page.mouse.move(head.x+60,head.y+35,{steps:4});
+    await page.mouse.up();
+    const afterDrag=await popup.boundingBox();
+    assert.ok(afterDrag.x>beforeDrag.x+20 && afterDrag.y>beforeDrag.y+10);
+    const popupHeight=afterDrag.height;
     const inputStyle=await input.evaluate(el=>{
       const style=getComputedStyle(el);
       return {

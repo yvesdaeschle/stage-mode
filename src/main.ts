@@ -147,6 +147,7 @@ class Stage extends Component {
   private notePopupStatus?: HTMLElement;
   private notePopupId?: string;
   private notePopupBox?: HTMLElement;
+  private notePopupPosition?: { left: number; top: number };
   private rendering?: Component;
   private groups?: HTMLElement[][];
   private pages: Block[][] = [];
@@ -486,6 +487,21 @@ class Stage extends Component {
   private viewportBaseline = 0;
   private keyboardHeight = 0;
 
+  private notePopupBounds(width: number, height: number) {
+    const viewport = this.win.visualViewport;
+    const vw = this.win.innerWidth;
+    const vh = Math.min(this.win.innerHeight, viewport ? viewport.height : Infinity);
+    // Leave room for the on-screen keyboard when the WebView does not report it.
+    const covered = this.usesNoteSheet() ? Math.max(this.keyboardInset(), vh * .35) : 0;
+    const minX = 8;
+    const minY = 8;
+    return {
+      minX, minY,
+      maxX: Math.max(minX, vw - width - 8),
+      maxY: Math.max(minY, vh - covered - height - 8)
+    };
+  }
+
   private openNoteEditor(id: string, box: HTMLElement) {
     if (this.editingNote || !this.prefs.notes) return;
     this.closeNoteEditor();
@@ -495,14 +511,15 @@ class Stage extends Component {
     const popup = layer.createDiv('sm-note-popup');
     popup.setAttribute('role', 'dialog');
     popup.setAttribute('aria-modal', 'true');
-    popup.setAttribute('aria-label', label);
     const head = popup.createDiv('sm-note-head');
     const icon = this.doc.createElement('span');
     icon.className = 'sm-note-icon';
     setIcon(icon, 'pencil');
     const title = this.doc.createElement('span');
     title.className = 'sm-note-title';
+    title.id = 'sm-note-popup-title';
     title.textContent = label;
+    popup.setAttribute('aria-labelledby', title.id);
     const status = this.doc.createElement('span');
     status.className = 'sm-note-status';
     status.textContent = box.querySelector('.sm-note-status')?.textContent ?? '';
@@ -512,7 +529,7 @@ class Stage extends Component {
     input.rows = 3;
     input.value = this.noteValues.get(id) ?? '';
     input.placeholder = '…';
-    input.setAttribute('aria-label', label);
+    input.setAttribute('aria-labelledby', title.id);
     popup.append(input);
     const actions = popup.createDiv('sm-note-actions');
     button(actions, 'Fertig', () => this.closeNoteEditor()).classList.add('sm-note-done');
@@ -537,7 +554,47 @@ class Stage extends Component {
       e.preventDefault();
       this.closeNoteEditor();
     });
+    head.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const rect = popup.getBoundingClientRect();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startLeft = rect.left;
+      const startTop = rect.top;
+      popup.classList.add('is-dragging');
+      try { head.setPointerCapture(e.pointerId); } catch { /* pointer capture unavailable */ }
+      const move = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        const bounds = this.notePopupBounds(rect.width, rect.height);
+        const left = Math.min(Math.max(startLeft + ev.clientX - startX, bounds.minX), bounds.maxX);
+        const top = Math.min(Math.max(startTop + ev.clientY - startY, bounds.minY), bounds.maxY);
+        popup.style.left = left + 'px';
+        popup.style.top = top + 'px';
+        popup.style.transform = 'none';
+        this.notePopupPosition = { left, top };
+      };
+      const end = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        popup.classList.remove('is-dragging');
+        head.removeEventListener('pointermove', move);
+        head.removeEventListener('pointerup', end);
+        head.removeEventListener('pointercancel', end);
+        try { head.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+      };
+      head.addEventListener('pointermove', move);
+      head.addEventListener('pointerup', end);
+      head.addEventListener('pointercancel', end);
+    });
     this.growNote(input);
+    const rect = popup.getBoundingClientRect();
+    const bounds = this.notePopupBounds(rect.width, rect.height);
+    const saved = this.notePopupPosition;
+    const left = Math.min(Math.max(saved ? saved.left : rect.left, bounds.minX), bounds.maxX);
+    const top = Math.min(Math.max(saved ? saved.top : rect.top, bounds.minY), bounds.maxY);
+    popup.style.left = left + 'px';
+    popup.style.top = top + 'px';
+    popup.style.transform = 'none';
     input.focus({ preventScroll: true });
     const end = input.value.length;
     input.setSelectionRange(end, end);

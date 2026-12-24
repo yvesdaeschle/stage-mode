@@ -530,7 +530,14 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   box-shadow: 0 18px 50px #0004;
   pointer-events: auto;
 }
-.stage-mode-overlay .sm-note-popup .sm-note-head { flex: none; }
+.stage-mode-overlay .sm-note-popup .sm-note-head {
+  flex: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage-mode-overlay .sm-note-popup.is-dragging .sm-note-head { cursor: grabbing; }
 .stage-mode-overlay .sm-note-popup .sm-note-input {
   flex: 0 1 auto;
   min-height: calc(3em * var(--sm-leading, 1.6));
