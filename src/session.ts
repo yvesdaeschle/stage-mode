@@ -15,6 +15,13 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
   const icon = pill.createSpan();
   icon.setAttribute('aria-hidden', 'true');
   const digits = pill.createSpan();
+  digits.setAttribute('aria-hidden', 'true');
+  // Accessible name lives in hidden text, not aria-label: Obsidian shows the
+  // latter as a hover tooltip, and this label changes every second.
+  const labelSpan = pill.createSpan({ cls: 'sm-sr-only' });
+  labelSpan.id = 'sm-clock-label';
+  pill.setAttribute('aria-labelledby', labelSpan.id);
+  pill.removeAttribute('aria-label');
   let iconName: string | undefined;
   function paint() {
     const ms = elapsedMs();
@@ -37,7 +44,7 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
       }
       if (digits.textContent !== time) digits.textContent = time;
       const label = 'Uhrzeit ' + time;
-      if (pill.getAttribute('aria-label') !== label) pill.setAttribute('aria-label', label);
+      if (labelSpan.textContent !== label) labelSpan.textContent = label;
       return;
     }
     tick(ms);
@@ -56,8 +63,9 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     const display = (time < 0 ? '-' : '') +
       pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
     if (digits.textContent !== display) digits.textContent = display;
-    const label = display + (started ? ' pausieren' : ' starten');
-    if (pill.getAttribute('aria-label') !== label) pill.setAttribute('aria-label', label);
+    const label = display + (started ? ' pausieren' : ' starten')
+      + (locked() ? '' : ' · zum Zurücksetzen gedrückt halten');
+    if (labelSpan.textContent !== label) labelSpan.textContent = label;
   }
   let hold = 0, reset = false;
   function cancelHold() {

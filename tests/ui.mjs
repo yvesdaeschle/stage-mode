@@ -146,7 +146,10 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.jw-embed-body').evaluate(el=>getComputedStyle(el).fontSize===getComputedStyle(plugin.stage.content).fontSize),true);
     assert.equal(await page.locator('.sm-read').count(),0);
     assert.equal(await page.locator('.sm-cue').count(),1);
-    assert.equal(await page.locator('.sm-clock').textContent(),'00:00');
+    assert.equal(await page.locator('.sm-clock').evaluate(el=>el.children[1].textContent),'00:00');
+    assert.equal(await page.locator('.sm-clock').getAttribute('aria-label'),null);
+    assert.equal(await page.locator('.sm-clock').getAttribute('title'),null);
+    assert.equal(await page.locator('header button').first().getAttribute('aria-label'),null);
     page.setDefaultTimeout(4000);
     await page.locator('header button').first().tap();
     await page.getByText('Gelb',{exact:true}).tap();
@@ -297,7 +300,7 @@ for(const engine of [webkit,chromium]) {
       s.watch.stop();
     });
     await page.evaluate(()=>plugin.stage.watch.reset(true));
-    await page.waitForFunction(()=>plugin.stage.clock.textContent==='00:01');
+    await page.waitForFunction(()=>plugin.stage.clock.children[1].textContent==='00:01');
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{view:'Disposition',bible:false}}});
@@ -443,14 +446,20 @@ for(const engine of [webkit,chromium]) {
     assert.ok(Math.abs(openBox.y-beforeBox.y)<1 && Math.abs(openBox.height-beforeHeight)<1);
     assert.equal(await popup.getAttribute('aria-label'),null);
     assert.equal(await input.getAttribute('aria-label'),null);
+    assert.equal(await popup.getAttribute('title'),null);
+    assert.equal(await input.getAttribute('title'),null);
+    assert.equal(await page.locator('button.sm-left').getAttribute('aria-label'),null);
+    assert.equal(await page.locator('button.sm-right').getAttribute('aria-label'),null);
+    assert.equal(await popup.evaluate(el=>getComputedStyle(el).fontSize),
+      await page.locator('.stage-mode-content').first().evaluate(el=>getComputedStyle(el).fontSize));
     const beforeDrag=await popup.boundingBox();
     const head=await popup.locator('.sm-note-head').boundingBox();
     await page.mouse.move(head.x+20,head.y+10);
     await page.mouse.down();
-    await page.mouse.move(head.x+60,head.y+35,{steps:4});
+    await page.mouse.move(head.x+60,head.y-20,{steps:4});
     await page.mouse.up();
     const afterDrag=await popup.boundingBox();
-    assert.ok(afterDrag.x>beforeDrag.x+20 && afterDrag.y>beforeDrag.y+10);
+    assert.ok(afterDrag.x>beforeDrag.x+20 && afterDrag.y<beforeDrag.y-10);
     const popupHeight=afterDrag.height;
     const inputStyle=await input.evaluate(el=>{
       const style=getComputedStyle(el);
@@ -485,6 +494,9 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-note-view blockquote').textContent(),'Zitat');
     await page.locator('.sm-note').click();
     assert.equal(await page.locator('.sm-note-popup textarea').inputValue(),'Antwort\n\n> Zitat');
+    const reopened=await page.locator('.sm-note-popup').boundingBox();
+    // Left persists exactly; top may only have moved up when the grown popup re-clamped.
+    assert.ok(Math.abs(reopened.x-afterDrag.x)<2 && reopened.y<=afterDrag.y+2);
     await page.evaluate(()=>{
       const s=plugin.stage, cb=window.stageScope.callbacks[0], before=s.index;
       if(cb({key:'ArrowLeft',view:window})!==undefined) throw Error('ArrowLeft intercepted');
@@ -497,7 +509,7 @@ for(const engine of [webkit,chromium]) {
       if(cb({key:'Escape',view:window})!==false) throw Error('Escape not consumed');
       if(document.querySelector('.sm-note-popup')) throw Error('Escape did not close popup');
       if(document.activeElement?.matches('textarea')) throw Error('Escape did not blur');
-      if(s.root.classList.contains('sm-editing-note')) throw Error('Editing navigation lock not cleared');
+      if(s.editingNote) throw Error('Editing navigation lock not cleared');
     });
     const keyboard = await page.evaluate(()=>{
       const s=plugin.stage, root=s.root;
@@ -531,6 +543,66 @@ for(const engine of [webkit,chromium]) {
     assert.equal(keyboard.rect,420);
     assert.equal(keyboard.visible,true);
     assert.equal(keyboard.preview,'none');
+    const touchBounds = await page.evaluate(()=>{
+      const s=plugin.stage;
+      const own=Object.getOwnPropertyDescriptor(window,'visualViewport');
+      s.usesTouchLayout=()=>true;
+      const mock=(height)=>Object.defineProperty(window,'visualViewport',
+        {configurable:true,value:{height,width:innerWidth,scale:1,offsetTop:0,offsetLeft:0}});
+      try {
+        mock(400);
+        s.viewportBaselineWidth=innerWidth; s.viewportBaseline=800;
+        const android=s.notePopupBounds(200,200);
+        mock(innerHeight);
+        s.viewportBaselineWidth=innerWidth; s.viewportBaseline=innerHeight;
+        const ios=s.notePopupBounds(200,200);
+        return { androidMaxY:android.maxY, iosMaxY:ios.maxY, visibleAndroid:400, visibleIos:innerHeight };
+      } finally {
+        delete s.usesTouchLayout;
+        if (own) Object.defineProperty(window,'visualViewport',own);
+        else delete window.visualViewport;
+        s.applyViewport();
+      }
+    });
+    assert.ok(touchBounds.androidMaxY>8 && touchBounds.androidMaxY+208<=touchBounds.visibleAndroid+1);
+    assert.ok(touchBounds.iosMaxY+208<touchBounds.visibleIos);
+    await page.evaluate(()=>{
+      const s=plugin.stage, box=document.querySelector('.sm-note');
+      box.focus();
+      if(document.activeElement!==box) throw Error('Note box not focusable');
+      box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+      if(!document.querySelector('.sm-note-popup')) throw Error('Enter did not open popup from box');
+      s.closeNoteEditor();
+      if(document.querySelector('.sm-note-popup')) throw Error('Popup did not close');
+      if(document.activeElement!==box) throw Error('Focus did not return to note box');
+    });
+    await page.locator('.sm-note').click();
+    await page.evaluate(()=>{
+      const popup=document.querySelector('.sm-note-popup');
+      const done=document.querySelector('.sm-note-done');
+      const area=popup.querySelector('textarea');
+      done.focus();
+      done.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));
+      if(document.activeElement!==area) throw Error('Tab at last control did not wrap to textarea');
+      area.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true}));
+      if(document.activeElement!==done) throw Error('Shift+Tab at first control did not wrap to Fertig');
+    });
+    await page.locator('.sm-note-popup textarea').fill('Bleibt offen');
+    await page.evaluate(async()=>plugin.stage.render());
+    assert.equal(await page.locator('.sm-note-popup').count(),1);
+    assert.equal(await page.locator('.sm-note-popup textarea').inputValue(),'Bleibt offen');
+    await page.locator('.sm-note-done').click();
+    assert.equal(await page.locator('.sm-note-popup').count(),0);
+    await page.waitForFunction(()=>window.noteSource.includes('> Bleibt offen'),undefined,{timeout:4000});
+    await page.waitForFunction(()=>document.querySelector('.sm-note-view')?.textContent.includes('Bleibt offen'));
+    const conflictCleared = await page.evaluate(async()=>{
+      const s=plugin.stage;
+      s.noteConflicts.add('antworten');
+      s.noteValues.set('antworten','Bisher');
+      await s.render();
+      return !s.noteConflicts.has('antworten');
+    });
+    assert.ok(conflictCleared);
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       window.noteSource=[
@@ -608,7 +680,7 @@ for(const engine of [webkit,chromium]) {
     await check();
     const clockTime = await page.evaluate(()=>{
       const d=new Date();
-      return [plugin.stage.clock.textContent,
+      return [plugin.stage.clock.children[1].textContent,
         String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')];
     });
     assert.equal(clockTime[0],clockTime[1]);
@@ -641,7 +713,10 @@ for(const engine of [webkit,chromium]) {
     assert.deepEqual(await clockModes.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-pressed'))),['false','false','true']);
     await page.locator('.sm-clock-modes button',{hasText:/^Stoppuhr$/}).evaluate(b=>b.click());
     assert.equal(await page.locator('.sm-clock').isVisible(),true);
-    assert.equal(await page.locator('.sm-clock').textContent(),'00:00');
+    assert.equal(await page.locator('.sm-clock').evaluate(el=>el.children[1].textContent),'00:00');
+    assert.equal(await page.locator('.sm-clock').getAttribute('aria-label'),null);
+    assert.equal(await page.locator('.sm-clock').getAttribute('title'),null);
+    assert.equal(await page.locator('header button').first().getAttribute('aria-label'),null);
     await page.evaluate(()=>plugin.stage.panel());
     await page.locator('.sm-clock').tap();
     assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
@@ -651,7 +726,7 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
     const afterTime = await page.evaluate(()=>{
       const d=new Date();
-      return [plugin.stage.clock.textContent,
+      return [plugin.stage.clock.children[1].textContent,
         String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')];
     });
     assert.equal(afterTime[0],afterTime[1]);

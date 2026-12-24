@@ -148,6 +148,7 @@ class Stage extends Component {
   private notePopupId?: string;
   private notePopupBox?: HTMLElement;
   private notePopupPosition?: { left: number; top: number };
+  private notePopupReturnFocus = false;
   private rendering?: Component;
   private groups?: HTMLElement[][];
   private pages: Block[][] = [];
@@ -178,8 +179,10 @@ class Stage extends Component {
     setIcon(this.next, 'chevron-right');
     this.prev.classList.add('sm-left');
     this.next.classList.add('sm-right');
-    this.prev.ariaLabel = 'Vorherige Seite';
-    this.next.ariaLabel = 'Nächste Seite';
+    // Visually hidden text names the buttons without an aria-label, whose hover
+    // tooltip Obsidian would show (and strand when elements are removed).
+    this.prev.createSpan({ cls: 'sm-sr-only', text: 'Vorherige Seite' });
+    this.next.createSpan({ cls: 'sm-sr-only', text: 'Nächste Seite' });
     this.clock.classList.add('sm-clock');
     this.watch = timer(this, this.clock, duration, this.resume?.timer,
       () => this.locked && this.prefs.reset, () => {}, this.prefs.warning, this.prefs.clock);
@@ -336,15 +339,12 @@ class Stage extends Component {
     }
   }
 
-  private timerTitle() {
-    return this.locked && this.prefs.reset ? 'Start / Pause' : 'Start / Pause · Zum Zurücksetzen 0,8 Sekunden gedrückt halten';
-  }
-
   private applyClock() {
     this.watch.setMode(this.prefs.clock);
     this.clock.hidden = this.prefs.clock === 'off';
-    this.clock.title = this.prefs.clock === 'time' ? 'Aktuelle Uhrzeit'
-      : this.prefs.clock === 'timer' ? this.timerTitle() : '';
+    // No title attribute: its hover hint is the same tooltip class of problem as
+    // aria-labels, and the pill's accessible name already carries the reset hint.
+    this.clock.removeAttribute('title');
   }
 
   private lock(on: boolean) {
@@ -352,14 +352,17 @@ class Stage extends Component {
     this.cancelExit();
     this.lockButton.textContent = on ? 'Entsperren' : 'Sperren';
     const protectedMenu = on && this.prefs.appearance;
+    this.aa.empty();
     if (protectedMenu) setIcon(this.aa, 'lock');
     else {
-      this.aa.textContent = 'Aa';
+      this.aa.createSpan({ text: 'Aa' });
       this.aa.createSpan({cls:'sm-caret'});
     }
-    this.aa.ariaLabel = protectedMenu ? 'Vortrag entsperren' : 'Darstellung und Vortrag';
-    this.clock.title = this.prefs.clock === 'time' ? 'Aktuelle Uhrzeit'
-      : this.prefs.clock === 'timer' ? this.timerTitle() : '';
+    // Hidden text names the button instead of an aria-label (hover tooltip).
+    this.aa.createSpan({ cls: 'sm-sr-only',
+      text: protectedMenu ? 'Vortrag entsperren' : 'Darstellung und Vortrag' });
+    this.aa.removeAttribute('aria-label');
+    this.clock.removeAttribute('title');
   }
 
   private snapshot(timer: TimerState): Resume {
@@ -381,7 +384,9 @@ class Stage extends Component {
   private async render() {
     // Capture before the old DOM is detached, including across rapid view changes.
     if (this.groups) this.resume = this.snapshot(this.watch.read());
-    this.closeNoteEditor();
+    // An open note popup intentionally survives a re-render: it is a child of root,
+    // outside the rendering content replaced below. applyNotes re-points it at the
+    // recreated note box, and layout stays deferred while editing.
     if (this.rendering) this.removeChild(this.rendering);
     for (const owner of this.noteViews.values()) this.removeChild(owner);
     this.noteViews.clear();
@@ -452,7 +457,7 @@ class Stage extends Component {
     this.clock.hidden = false;
     if (this.prefs.clock === 'off') {
       this.watch.setMode('timer');
-      this.clock.title = this.timerTitle();
+      this.clock.removeAttribute('title');
     }
     reader.tabIndex = -1;
     reader.focus({preventScroll:true});
@@ -472,37 +477,97 @@ class Stage extends Component {
     };
   }
 
-  private usesNoteSheet() {
+  private usesTouchLayout() {
     return !!this.win.matchMedia?.('(pointer: coarse), (max-width: 820px)').matches;
+  }
+
+  private visibleViewportHeight() {
+    const viewport = this.win.visualViewport;
+    if (!viewport || (viewport.scale ?? 1) > 1.01 || viewport.height <= 0) return this.win.innerHeight;
+    return viewport.height;
+  }
+
+  private viewportBaseline = 0;
+  private viewportBaselineWidth = 0;
+
+  // Full (keyboard-closed) viewport height. Android shrinks innerHeight together
+  // with the visual viewport when the keyboard opens, so the full height must be
+  // remembered across a focused textarea; a width change (rotation, window resize)
+  // or an unfocused moment re-baselines it.
+  private baselineViewportHeight() {
+    const candidate = Math.max(this.win.innerHeight, this.visibleViewportHeight());
+    if (this.win.innerWidth !== this.viewportBaselineWidth) {
+      this.viewportBaselineWidth = this.win.innerWidth;
+      this.viewportBaseline = candidate;
+    } else if (this.doc.activeElement?.matches('textarea.sm-note-input')) {
+      this.viewportBaseline = Math.max(this.viewportBaseline, candidate);
+    } else {
+      this.viewportBaseline = candidate;
+    }
+    return this.viewportBaseline;
   }
 
   private growNote(area: HTMLTextAreaElement) {
     // The popup must stay in the part of the screen that a keyboard cannot cover.
-    const ceiling = this.win.innerHeight * (this.usesNoteSheet() ? .38 : .55);
-    const max = Math.max(72, Math.round(ceiling - 124));
+    // Measure against the full height, not innerHeight: when the keyboard opens,
+    // innerHeight itself already shrinks on Android.
+    const ceiling = this.baselineViewportHeight() * (this.usesTouchLayout() ? .38 : .55);
+    const popup = area.closest<HTMLElement>('.sm-note-popup');
+    let overhead = 124;
+    if (popup) {
+      const head = popup.querySelector('.sm-note-head')?.getBoundingClientRect().height ?? 0;
+      const actions = popup.querySelector('.sm-note-actions')?.getBoundingClientRect().height ?? 0;
+      const popupStyle = this.win.getComputedStyle(popup);
+      const areaStyle = this.win.getComputedStyle(area);
+      overhead = head + actions
+        + (parseFloat(popupStyle.paddingTop) || 0) + (parseFloat(popupStyle.paddingBottom) || 0)
+        + (parseFloat(areaStyle.marginTop) || 0) + (parseFloat(areaStyle.marginBottom) || 0);
+    }
+    const max = Math.max(72, Math.round(ceiling - overhead));
     area.style.height = 'auto';
     area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
   }
 
-  private viewportBaseline = 0;
-  private keyboardHeight = 0;
-
   private notePopupBounds(width: number, height: number) {
-    const viewport = this.win.visualViewport;
-    const vw = this.win.innerWidth;
-    const vh = Math.min(this.win.innerHeight, viewport ? viewport.height : Infinity);
-    // Leave room for the on-screen keyboard when the WebView does not report it.
-    const covered = this.usesNoteSheet() ? Math.max(this.keyboardInset(), vh * .35) : 0;
+    const visible = this.visibleViewportHeight();
+    const full = this.baselineViewportHeight();
+    const inset = Math.max(0, full - visible);
+    // On touch devices the visual viewport does not shrink reliably for the
+    // on-screen keyboard (iOS overlays it), so reserve the larger of the measured
+    // inset and a conservative share of the full height. Taking the bottom limit
+    // against the visible height too keeps Android correct: there both heights
+    // shrink together, the keyboard sits below the layout viewport, and the whole
+    // visible area is usable (no double subtraction).
+    const covered = this.usesTouchLayout() ? Math.max(inset, Math.round(full * .55)) : 0;
+    const bottomLimit = Math.min(visible, full - covered);
     const minX = 8;
     const minY = 8;
     return {
       minX, minY,
-      maxX: Math.max(minX, vw - width - 8),
-      maxY: Math.max(minY, vh - covered - height - 8)
+      maxX: Math.max(minX, this.win.innerWidth - width - 8),
+      maxY: Math.max(minY, bottomLimit - height - 8)
     };
   }
 
-  private openNoteEditor(id: string, box: HTMLElement) {
+  private placeNotePopup(popup: HTMLElement) {
+    const rect = popup.getBoundingClientRect();
+    const bounds = this.notePopupBounds(rect.width, rect.height);
+    const saved = this.notePopupPosition;
+    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+    const left = clamp(saved ? saved.left : rect.left, bounds.minX, bounds.maxX);
+    const top = clamp(saved ? saved.top : rect.top, bounds.minY, bounds.maxY);
+    if (popup.style.left !== left + 'px') popup.style.left = left + 'px';
+    if (popup.style.top !== top + 'px') popup.style.top = top + 'px';
+    if (popup.style.transform !== 'none') popup.style.transform = 'none';
+    this.notePopupPosition = { left, top };
+  }
+
+  private reclampNotePopup() {
+    const popup = this.notePopup?.querySelector<HTMLElement>('.sm-note-popup');
+    if (popup) this.placeNotePopup(popup);
+  }
+
+  private openNoteEditor(id: string, box: HTMLElement, returnFocus = false) {
     if (this.editingNote || !this.prefs.notes) return;
     this.closeNoteEditor();
     const label = this.noteLabels.get(id) ?? id;
@@ -539,16 +604,29 @@ class Stage extends Component {
     this.notePopupStatus = status;
     this.notePopupId = id;
     this.notePopupBox = box;
+    this.notePopupReturnFocus = returnFocus;
     this.editingNote = true;
-    this.root.classList.add('sm-editing-note');
     this.prev.disabled = this.next.disabled = true;
     box.classList.add('sm-note-open');
 
     input.addEventListener('input', () => {
       this.noteValues.set(id, input.value);
       this.growNote(input);
+      this.reclampNotePopup();
       this.pendingLayout = true;
       if (!this.noteConflicts.has(id)) this.scheduleNote(id);
+    });
+    // Keep Tab inside the modal popup (textarea and Fertig cycle).
+    popup.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const focusable = Array.from(popup.querySelectorAll<HTMLElement>('textarea,button:not(:disabled)'));
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = this.doc.activeElement;
+      if (e.shiftKey && active === first) { e.preventDefault(); last.focus({ preventScroll: true }); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus({ preventScroll: true }); }
+      else if (!active || !popup.contains(active)) { e.preventDefault(); first.focus({ preventScroll: true }); }
     });
     backdrop.addEventListener('click', e => {
       e.preventDefault();
@@ -566,7 +644,8 @@ class Stage extends Component {
       try { head.setPointerCapture(e.pointerId); } catch { /* pointer capture unavailable */ }
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
-        const bounds = this.notePopupBounds(rect.width, rect.height);
+        const current = popup.getBoundingClientRect();
+        const bounds = this.notePopupBounds(current.width, current.height);
         const left = Math.min(Math.max(startLeft + ev.clientX - startX, bounds.minX), bounds.maxX);
         const top = Math.min(Math.max(startTop + ev.clientY - startY, bounds.minY), bounds.maxY);
         popup.style.left = left + 'px';
@@ -587,15 +666,13 @@ class Stage extends Component {
       head.addEventListener('pointercancel', end);
     });
     this.growNote(input);
-    const rect = popup.getBoundingClientRect();
-    const bounds = this.notePopupBounds(rect.width, rect.height);
-    const saved = this.notePopupPosition;
-    const left = Math.min(Math.max(saved ? saved.left : rect.left, bounds.minX), bounds.maxX);
-    const top = Math.min(Math.max(saved ? saved.top : rect.top, bounds.minY), bounds.maxY);
-    popup.style.left = left + 'px';
-    popup.style.top = top + 'px';
-    popup.style.transform = 'none';
+    this.placeNotePopup(popup);
     input.focus({ preventScroll: true });
+    // The keyboard arrives after focus; re-clamp once the viewport settles. The
+    // visual-viewport events in applyViewport re-clamp during the slide itself.
+    this.win.requestAnimationFrame(() => {
+      if (this.notePopupId === id) this.placeNotePopup(popup);
+    });
     const end = input.value.length;
     input.setSelectionRange(end, end);
   }
@@ -606,39 +683,29 @@ class Stage extends Component {
     const id = this.notePopupId!;
     const box = this.notePopupBox;
     const input = this.notePopupInput;
+    const returnFocus = this.notePopupReturnFocus;
     const value = input?.value ?? this.noteValues.get(id) ?? '';
     layer.remove();
     this.notePopup = this.notePopupStatus = this.notePopupBox = undefined;
     this.notePopupInput = undefined;
     this.notePopupId = undefined;
+    this.notePopupReturnFocus = false;
     this.editingNote = false;
-    this.root.classList.remove('sm-editing-note');
     box?.classList.remove('sm-note-open');
     this.updateScroll();
+    this.applyViewport();
     const pending = this.noteTimers.get(id);
     if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
     this.noteValues.set(id, value);
     if (!this.noteConflicts.has(id) &&
         normalizeNoteValue(value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
     if (box) void this.previewNote(id, box, value);
-  }
-
-  private viewportInset() {
-    const viewport = this.win.visualViewport;
-    if (!viewport || (viewport.scale ?? 1) > 1.01) return 0; // pinch zoom is not a keyboard
-    // Android shrinks innerHeight together with the visual viewport when the keyboard
-    // opens, so innerHeight - viewport.height would stay 0. Compare against the
-    // layout height seen with no note focused instead.
-    const focused = this.doc.activeElement?.matches('textarea.sm-note-input');
-    this.viewportBaseline = focused ?
-      Math.max(this.viewportBaseline, this.win.innerHeight) : this.win.innerHeight;
-    return Math.max(0, this.viewportBaseline - Math.min(viewport.height, this.win.innerHeight));
+    if (returnFocus && box?.isConnected) box.focus({ preventScroll: true });
   }
 
   private keyboardInset() {
-    // In Obsidian's iOS WebView the visual viewport barely changes when the keyboard
-    // opens, so the Capacitor-reported height is the reliable signal there.
-    return Math.max(this.viewportInset(), this.keyboardHeight);
+    // Pinch zoom is not a keyboard: visibleViewportHeight falls back to innerHeight then.
+    return Math.max(0, this.baselineViewportHeight() - this.visibleViewportHeight());
   }
 
   private viewportKey = '';
@@ -651,7 +718,7 @@ class Stage extends Component {
   private applyViewport() {
     const viewport = this.win.visualViewport;
     const zoomed = !!viewport && (viewport.scale ?? 1) > 1.01;
-    const height = viewport && !zoomed && viewport.height > 0 ? viewport.height : this.win.innerHeight;
+    const height = this.visibleViewportHeight();
     // iOS anchors fixed elements to the visual viewport, so the engine already applies
     // offsetTop there; adding it again would push the overlay down behind the keyboard.
     const top = viewport && !zoomed && !Platform.isIosApp ? viewport.offsetTop : 0;
@@ -664,14 +731,25 @@ class Stage extends Component {
       style.setProperty('--sm-vv-height', `${height}px`);
       style.setProperty('--sm-vv-top', `${top}px`);
     }
-    const keyboard = this.keyboardInset() > 120;
+    // On touch layouts the measured inset alone misses iOS (its visual viewport
+    // barely changes), so an open note popup counts as keyboard-open there too.
+    const keyboard = this.keyboardInset() > 120 || (this.editingNote && this.usesTouchLayout());
     if (keyboard !== this.root.classList.contains('sm-keyboard')) this.root.classList.toggle('sm-keyboard', keyboard);
     const active = this.doc.activeElement as HTMLElement | null;
     if (keyboard && active?.matches('textarea.sm-note-input')) this.growNote(active as HTMLTextAreaElement);
+    if (this.editingNote) this.reclampNotePopup();
   }
 
   private async previewNote(id: string, box: HTMLElement, value: string) {
-    if (!box.isConnected) return;
+    if (!box.isConnected) {
+      // The box was replaced by a re-render while the popup stayed open; run the
+      // layout that was deferred during editing instead of previewing into the void.
+      if (this.groups && this.pendingLayout && !this.editingNote) {
+        this.pendingLayout = false;
+        this.layout();
+      }
+      return;
+    }
     const normalized = normalizeNoteValue(value);
     if (box.dataset.smPreview === normalized && box.querySelector('.sm-note-view')) {
       if (this.groups && this.pendingLayout && !this.editingNote) this.layout();
@@ -727,9 +805,18 @@ class Stage extends Component {
         this.noteValues.set(id, def.initial);
         this.noteSaved.set(id, def.initial);
       }
+      // A conflict clears when the box text is back in sync with the file (e.g.
+      // reverted while editing after an outside change was detected).
+      if (this.noteConflicts.has(id) &&
+          normalizeNoteValue(def.initial) === normalizeNoteValue(this.noteValues.get(id) ?? '')) {
+        this.noteConflicts.delete(id);
+        this.noteSaved.set(id, normalizeNoteValue(def.initial));
+      }
       const box = this.doc.createElement('div');
       box.className = 'sm-note';
       box.dataset.smNote = id;
+      box.tabIndex = 0;
+      box.setAttribute('role', 'button');
       const head = this.doc.createElement('div');
       head.className = 'sm-note-head';
       const icon = this.doc.createElement('span');
@@ -737,7 +824,9 @@ class Stage extends Component {
       setIcon(icon, 'pencil');
       const title = this.doc.createElement('span');
       title.className = 'sm-note-title';
+      title.id = 'sm-note-title-' + id;
       title.textContent = label;
+      box.setAttribute('aria-labelledby', title.id);
       const status = this.doc.createElement('span');
       status.className = 'sm-note-status';
       if (this.noteConflicts.has(id)) status.textContent = 'Nicht gespeichert – außerhalb geändert';
@@ -749,7 +838,20 @@ class Stage extends Component {
         if (this.win.getSelection()?.toString()) return; // let the user select and copy rendered text
         this.openNoteEditor(id, box);
       });
+      owner.registerDomEvent(box, 'keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.openNoteEditor(id, box, true);
+      });
       callout.replaceWith(box);
+      // A re-render recreated the boxes under an open popup: point the popup at
+      // the live box so closing previews and outlines the right element.
+      if (this.editingNote && this.notePopupId === id) {
+        this.notePopupBox?.classList.remove('sm-note-open');
+        this.notePopupBox = box;
+        box.classList.add('sm-note-open');
+      }
       await this.previewNote(id, box, this.noteValues.get(id) ?? '');
     }
   }
@@ -828,7 +930,7 @@ class Stage extends Component {
       this.pendingLayout = true;
       return;
     }
-    if (this.editingNote || this.keyboardInset() > 120) {
+    if (this.editingNote) {
       this.pendingLayout = true;
       return;
     }
@@ -976,25 +1078,6 @@ class Stage extends Component {
       });
     }
     this.applyViewport();
-    // Obsidian's mobile WebView does not resize for the keyboard, so also listen to the
-    // Capacitor Keyboard plugin, which reports the keyboard height directly.
-    const capacitorKeyboard = (this.win as unknown as { Capacitor?: { Plugins?: { Keyboard?: {
-      addListener(event: string, listener: (info: { height?: number }) => void): Promise<{ remove(): void }>;
-    } } } }).Capacitor?.Plugins?.Keyboard;
-    if (capacitorKeyboard?.addListener) {
-      const show: Array<[string, (info: { height?: number }) => void]> = [
-        ['keyboardWillShow', info => { this.keyboardHeight = info.height ?? 0; this.applyViewport(); }],
-        ['keyboardDidShow', info => { this.keyboardHeight = info.height ?? 0; this.applyViewport(); }],
-        ['keyboardWillHide', () => { this.keyboardHeight = 0; this.applyViewport(); }],
-        ['keyboardDidHide', () => { this.keyboardHeight = 0; this.applyViewport(); }]
-      ];
-      for (const [event, listener] of show) {
-        try {
-          const handle = capacitorKeyboard.addListener(event, listener);
-          this.register(() => { void handle.then(h => h.remove()).catch(() => {}); });
-        } catch { /* keyboard plugin unavailable */ }
-      }
-    }
     this.registerDomEvent(this.frame, 'load', reflow, true);
     // Obsidian and Scripture cards may fill embeds after MarkdownRenderer resolves.
     const embeds = new MutationObserver(records => {
@@ -1018,6 +1101,9 @@ class Stage extends Component {
       const focused = this.doc.activeElement as HTMLElement | null;
       if (this.editingNote && e.key === 'Escape') { this.closeNoteEditor(); return false; }
       if (focused?.matches('textarea')) return;
+      // A focused note box handles Enter/Space itself (opens the popup) instead
+      // of turning the page.
+      if ((e.key === 'Enter' || e.key === ' ') && focused?.matches('.sm-note')) return;
       if (this.closeReader && ['Home','End'].includes(e.key)) this.closeReader();
       if (e.key === 'Enter' && this.closeReader && !this.doc.activeElement?.closest('a,button')) {
         this.closeReader();

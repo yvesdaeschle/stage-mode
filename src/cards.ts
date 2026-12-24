@@ -54,10 +54,16 @@ export function setBibleZoom(container: HTMLElement, enabled: boolean) {
     title.classList.toggle('sm-zoom', enabled);
     if (enabled) {
       title.tabIndex = 0;
-      title.title = 'Leseansicht öffnen';
+      title.setAttribute('role', 'button');
+      // Hidden hint text instead of a title attribute (hover tooltip).
+      if (!title.querySelector('.sm-sr-only'))
+        title.createSpan({ cls: 'sm-sr-only', text: 'Leseansicht öffnen' });
+      title.removeAttribute('title');
     } else {
       title.removeAttribute('tabindex');
+      title.removeAttribute('role');
       title.removeAttribute('title');
+      title.querySelector('.sm-sr-only')?.remove();
     }
   }
 }
