@@ -4,15 +4,15 @@ Stage Mode zeigt deine Markdown-Notiz als blätterbares Vortragsmanuskript mit G
 
 ## Vorschau
 
-Die Screenshots zeigen die erste Seite der Testnotiz [`examples/stage-mode-feature-test.md`](examples/stage-mode-feature-test.md).
+Die Screenshots zeigen Stage Mode in Obsidian mit der Beispielnotiz [`examples/stage-mode-demo.md`](examples/stage-mode-demo.md).
 
 ### Desktop
 
-![Stage Mode mit der Testnotiz auf dem Desktop](assets/screenshots/stage-mode-desktop.png)
+![Stage Mode mit der Beispielnotiz auf dem Desktop](assets/screenshots/stage-mode-desktop.png)
 
-### Mobiles Menü
+### Gelb-Thema in schmaler Ansicht
 
-![Stage Mode-Menü auf einem Smartphone](assets/screenshots/stage-mode-mobile-menu.png)
+![Stage Mode im Gelb-Thema auf einem schmalen Bildschirm](assets/screenshots/stage-mode-yellow.png)
 
 ## Einen Vortrag starten
 
