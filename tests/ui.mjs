@@ -561,6 +561,16 @@ for(const engine of [webkit,chromium]) {
         String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')];
     });
     assert.equal(afterTime[0],afterTime[1]);
+    const sizeValue = page.locator('.sm-row span');
+    const smaller = page.locator('.sm-row button').filter({hasText:'A−'});
+    const startSize = Number((await sizeValue.textContent()).replace(' px',''));
+    for (let size = startSize; size > 10; size -= 2) {
+      assert.equal(await smaller.isEnabled(),true);
+      await smaller.evaluate(b=>b.click());
+    }
+    assert.equal(await sizeValue.textContent(),'10 px');
+    assert.equal(await smaller.isDisabled(),true);
+    assert.equal(await page.evaluate(()=>getComputedStyle(plugin.stage.root).getPropertyValue('--sm-size').trim()),'10px');
     await page.evaluate(()=>plugin.close());
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, manuscript-only cards and lock passed');

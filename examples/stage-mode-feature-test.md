@@ -50,7 +50,7 @@ Text nach der Linie – hat dich der Modus `hr` auf eine neue Seite gebracht?
 
 ## 4 · Darstellung (Aa-Menü)
 
-- **A− / A+** ändert die Schriftgröße (Grenzen: 16 px bis 52 px, die Schaltflächen werden an den Grenzen deaktiviert); der Inhalt passt sich der neuen Größe an.
+- **A− / A+** ändert die Schriftgröße (Grenzen: 10 px bis 52 px, die Schaltflächen werden an den Grenzen deaktiviert); der Inhalt passt sich der neuen Größe an.
 - Wechsle **Schriftart** (Sans, Offen, Serif, Theme = deine Obsidian-Schrift), **Zeilenabstand** (Kompakt / Normal / Luftig) und **Thema** — probiere **Gelb** (das warme Gelb einer Moderationskarte), Hell, Dunkel und Papier. Auch Callouts bleiben in Hell/Dunkel lesbar, egal welche Darstellung der Vault nutzt.
 - Das sind Geräteeinstellungen: Schließe Stage Mode und öffne sie erneut — deine Wahl ist noch da.
 - Verändere die Fenstergröße oder drehe das Gerät (Hoch-/Querformat): Die Seiten teilen sich neu auf, deine Position bleibt erhalten.

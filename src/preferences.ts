@@ -8,6 +8,8 @@ const fonts = {
 };
 const spacing = { Kompakt: 1.4, Normal: 1.6, Luftig: 1.85 };
 const themes = { Papier: '#FAF8F3', Gelb: '#ffffcc', Hell: '#FFFFFF', Dunkel: '#17181B' };
+const minSize = 10;
+const maxSize = 52;
 const key = 'stage-mode-device-prefs';
 type Prefs = {
   size: number;
@@ -23,7 +25,7 @@ export function preferences(win: Window) {
   let saved: Partial<Prefs> = {};
   try { saved = JSON.parse(win.localStorage.getItem(key) || '{}') ?? {}; } catch {}
   return {
-    size: saved.size && saved.size >= 16 && saved.size <= 52 && saved.size % 2 === 0
+    size: saved.size && saved.size >= minSize && saved.size <= maxSize && saved.size % 2 === 0
       ? Number(saved.size) : win.innerWidth < 800 ? 22 : 26,
     font: saved.font && valid(fonts, saved.font) ? saved.font : 'Sans',
     space: saved.space && valid(spacing, saved.space) ? saved.space : 'Normal',
@@ -62,13 +64,13 @@ export function setupMenu(root: HTMLElement, menu: HTMLElement, override: unknow
     return menu.createDiv({ cls: 'sm-row' });
   }
   const sizes = row('Schriftgröße');
-  const smaller = button(sizes, 'A−', () => { prefs.size -= 2; save(); });
+  const smaller = button(sizes, 'A−', () => { prefs.size = Math.max(minSize, prefs.size - 2); save(); });
   const value = sizes.createSpan();
-  const larger = button(sizes, 'A+', () => { prefs.size += 2; save(); });
+  const larger = button(sizes, 'A+', () => { prefs.size = Math.min(maxSize, prefs.size + 2); save(); });
   refresh.push(() => {
     value.textContent = prefs.size + ' px';
-    smaller.disabled = prefs.size <= 16;
-    larger.disabled = prefs.size >= 52;
+    smaller.disabled = prefs.size <= minSize;
+    larger.disabled = prefs.size >= maxSize;
   });
   function choices<K extends Exclude<keyof Prefs, 'size'>>(field: K, name: string,
     options: Record<Prefs[K], string | number>) {

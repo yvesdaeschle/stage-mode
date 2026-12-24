@@ -6,6 +6,17 @@ const { sections, paginate, measure } = await import('data:text/javascript;base6
 const inputsResult = await build({entryPoints:['src/inputs.ts'],write:false,format:'esm'});
 const { noteDefs, normalizeNoteValue, replaceNoteBody } = await import('data:text/javascript;base64,' +
   Buffer.from(inputsResult.outputFiles[0].contents).toString('base64'));
+const prefsResult = await build({entryPoints:['src/preferences.ts'],bundle:true,write:false,format:'esm'});
+const { preferences } = await import('data:text/javascript;base64,' +
+  Buffer.from(prefsResult.outputFiles[0].contents).toString('base64'));
+const savedSize = size => preferences({
+  innerWidth: 1000, localStorage: { getItem: () => JSON.stringify({ size }) }
+}).size;
+assert.equal(savedSize(10), 10);
+assert.equal(savedSize(52), 52);
+assert.equal(savedSize(8), 26);
+assert.equal(savedSize(54), 26);
+assert.equal(savedSize(11), 26);
 
 for (const mode of ['hybrid', 'h2', 'auto', 'hr']) {
   assert.deepEqual(sections('\uFEFF---\r\nduration: 12\r\n---\r\nA\n<!-- page -->\nB', mode).map(s => s.trim()), ['A','B']);
