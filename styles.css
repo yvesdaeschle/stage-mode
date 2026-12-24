@@ -491,9 +491,36 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 }
 .stage-mode-overlay.sm-keyboard .sm-frame { --sm-footer: 24px; }
 .stage-mode-overlay.sm-keyboard .sm-preview { display: none; }
-/* The editing box is lifted above the keyboard with a transform (see liftNote);
-   keep it drawn above the content it overlaps while typing. */
-.stage-mode-overlay .sm-note.sm-editing { z-index: 6; }
+/* On touch devices the keyboard can cover the lower screen without the page
+   resizing (Obsidian's iOS WebView does not report it reliably). Pin the box being
+   edited as a card in the upper area instead, where the keyboard cannot reach it. */
+@media (pointer: coarse), (max-width: 820px) {
+  .stage-mode-overlay.sm-note-editing .stage-mode-content .sm-note.sm-editing {
+    position: fixed;
+    top: calc(var(--sm-vv-top, 0px) + var(--sm-top) + 96px);
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translateX(-50%);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(58ch, calc(100% - var(--sm-left) - var(--sm-right) - 24px));
+    max-height: 38vh;
+    max-height: 38dvh;
+    margin: 0;
+    background: var(--sm-surface);
+    box-shadow: 0 12px 36px #0003, 0 0 0 1px #8883;
+    overflow: hidden;
+  }
+  .stage-mode-overlay.sm-note-editing .sm-note-spacer { margin: .25em 0; }
+  .stage-mode-overlay.sm-note-editing .sm-note.sm-editing .sm-note-head { flex: none; }
+  .stage-mode-overlay.sm-note-editing .sm-note.sm-editing .sm-note-input {
+    flex: 0 1 auto;
+    min-height: calc(3em * var(--sm-leading, 1.6));
+  }
+}
 .stage-mode-overlay .stage-mode-content .sm-note:focus-within {
   outline: 2px solid color-mix(in srgb, var(--sm-blue) 55%, transparent);
   outline-offset: 1px;
@@ -510,6 +537,12 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .sm-note-status {
   margin-left: auto;
   flex: none;
+  /* Reserve the width of "Gespeichert" so the title does not rewrap (and the box
+     does not jump) while the status toggles between "…" and "Gespeichert". */
+  min-width: 12ch;
+  max-width: 45%;
+  text-align: right;
+  overflow-wrap: anywhere;
   font-size: .78em;
   font-weight: 400;
   color: var(--sm-muted);

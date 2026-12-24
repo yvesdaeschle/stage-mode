@@ -376,6 +376,7 @@ class Stage extends Component {
     // Capture before the old DOM is detached, including across rapid view changes.
     if (this.groups) this.resume = this.snapshot(this.watch.read());
     this.editingNote = false;
+    this.endNoteSheet();
     if (this.rendering) this.removeChild(this.rendering);
     for (const owner of this.noteViews.values()) this.removeChild(owner);
     this.noteViews.clear();
@@ -466,16 +467,39 @@ class Stage extends Component {
     };
   }
 
+  private usesNoteSheet() {
+    return !!this.win.matchMedia?.('(pointer: coarse), (max-width: 820px)').matches;
+  }
+
   private growNote(area: HTMLTextAreaElement) {
-    const max = Math.max(72, Math.round((this.content?.clientHeight ?? 0) * .45));
+    // While editing, the box is pinned near the top of the screen and must stay
+    // within the roughly 38% of the screen that remains visible above the keyboard.
+    const sheet = this.root.classList.contains('sm-note-editing') ?
+      Math.round(this.win.innerHeight * .38) - 92 : Infinity;
+    const max = Math.max(72, Math.round(Math.min((this.content?.clientHeight ?? 0) * .45, sheet)));
     area.style.height = 'auto';
     area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
   }
 
   private viewportBaseline = 0;
   private keyboardHeight = 0;
-  private liftedBox?: HTMLElement;
-  private lift = 0;
+  private noteSpacer?: HTMLElement;
+
+  private beginNoteSheet(box: HTMLElement) {
+    this.endNoteSheet();
+    const spacer = this.doc.createElement('div');
+    spacer.className = 'sm-note-spacer';
+    spacer.style.height = box.offsetHeight + 'px';
+    box.before(spacer);
+    this.noteSpacer = spacer;
+    this.root.classList.add('sm-note-editing');
+  }
+
+  private endNoteSheet() {
+    this.noteSpacer?.remove();
+    this.noteSpacer = undefined;
+    this.root.classList.remove('sm-note-editing');
+  }
 
   private viewportInset() {
     const viewport = this.win.visualViewport;
@@ -523,38 +547,6 @@ class Stage extends Component {
     const active = this.doc.activeElement as HTMLElement | null;
     if (keyboard && active?.matches('textarea.sm-note-input')) this.growNote(active as HTMLTextAreaElement);
     if (active?.matches('textarea.sm-note-input')) this.revealNote(active as HTMLTextAreaElement);
-    else this.clearLift();
-  }
-
-  private clearLift() {
-    if (this.liftedBox) this.liftedBox.style.transform = '';
-    this.liftedBox = undefined;
-    this.lift = 0;
-  }
-
-  // Scrolling the content is not always enough (the page fits the screen, so there is
-  // no scroll room once the keyboard covers the bottom). Lift the editing box itself
-  // until its bottom edge sits above the keyboard, wherever that edge currently is.
-  private liftNote(box: HTMLElement) {
-    if (this.liftedBox !== box) {
-      this.clearLift();
-      this.liftedBox = box;
-    }
-    const viewportInset = this.viewportInset();
-    const inset = Math.max(viewportInset, this.keyboardHeight);
-    if (inset <= 0) {
-      this.clearLift();
-      return;
-    }
-    const viewport = this.win.visualViewport;
-    // Keyboard top in client-rect coordinates. Subtracting only the part of the
-    // keyboard that the visual viewport did not already exclude keeps this correct
-    // whether the WebView resized (viewport shrank) or the keyboard just overlays it.
-    const visibleBottom = viewport ? Math.min(viewport.height, this.win.innerHeight) : this.win.innerHeight;
-    const keyboardTop = visibleBottom - Math.max(0, inset - viewportInset);
-    const rect = box.getBoundingClientRect();
-    this.lift = Math.max(0, rect.bottom + this.lift - (keyboardTop - 12));
-    box.style.transform = this.lift ? `translateY(-${this.lift}px)` : '';
   }
 
   private revealNote(area?: HTMLTextAreaElement) {
@@ -563,6 +555,9 @@ class Stage extends Component {
     const content = this.content;
     if (!content || !content.contains(active)) return;
     const box = active.closest<HTMLElement>('.sm-note') ?? active;
+    // The editing card is pinned near the top of the screen; scrolling the page
+    // behind it would only shift the text under the card.
+    if (this.root.classList.contains('sm-note-editing')) return;
     const contentRect = content.getBoundingClientRect();
     const boxRect = box.getBoundingClientRect();
     const margin = 12;
@@ -576,7 +571,6 @@ class Stage extends Component {
     }
     else if (boxRect.top < top) content.scrollTop -= top - boxRect.top;
     else if (boxRect.bottom > bottom) content.scrollTop += Math.min(boxRect.bottom - bottom, boxRect.top - top);
-    this.liftNote(box);
     this.updateScroll();
   }
 
@@ -669,6 +663,7 @@ class Stage extends Component {
       owner.registerDomEvent(area, 'focus', () => {
         this.editingNote = true;
         box.classList.add('sm-editing');
+        if (this.usesNoteSheet()) this.beginNoteSheet(box);
         this.growNote(area);
         this.applyViewport();
         this.win.requestAnimationFrame(() => {
@@ -678,8 +673,8 @@ class Stage extends Component {
       owner.registerDomEvent(area, 'blur', () => {
         this.editingNote = false;
         box.classList.remove('sm-editing');
+        this.endNoteSheet();
         area.style.height = '';
-        this.clearLift();
         if (!this.noteConflicts.has(id) &&
             normalizeNoteValue(area.value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
         void this.previewNote(id, box, this.noteValues.get(id) ?? area.value);
