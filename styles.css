@@ -423,7 +423,9 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 }
 .stage-mode-overlay .sm-frame { grid-row: 3; box-sizing: border-box; }
 .stage-mode-overlay > header button:last-child { grid-column: 3; }
-.stage-mode-overlay button.sm-clock[hidden],
+.stage-mode-overlay button.sm-clock[hidden] { display: none; }
+.stage-mode-overlay button.sm-clock.is-time { cursor: default; }
+.stage-mode-overlay button.sm-clock.is-time svg { fill: none; }
 .stage-mode-overlay .sm-preview {
   white-space: nowrap;
   text-overflow: ellipsis;

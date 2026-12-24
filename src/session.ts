@@ -1,10 +1,12 @@
 import { Component, setIcon } from 'obsidian';
+import type { ClockMode } from './options';
 
 export interface TimerState { elapsed: number; running: boolean }
 
-export function timer(component: Component, pill: HTMLElement, initialSeconds: number, saved: TimerState | undefined, locked: () => boolean, tick: (ms: number) => void, warning: number) {
+export function timer(component: Component, pill: HTMLElement, initialSeconds: number, saved: TimerState | undefined, locked: () => boolean, tick: (ms: number) => void, warning: number, initialMode: ClockMode = 'timer') {
   const win = pill.ownerDocument.defaultView!;
   let total = initialSeconds;
+  let mode: ClockMode = initialMode;
   let nextTick = 0;
   let elapsed = saved?.elapsed ?? 0;
   let started = saved?.running ? Date.now() : 0;
@@ -13,26 +15,48 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
   const icon = pill.createSpan();
   icon.setAttribute('aria-hidden', 'true');
   const digits = pill.createSpan();
-  let running: boolean | undefined;
+  let iconName: string | undefined;
   function paint() {
     const ms = elapsedMs();
     win.clearTimeout(nextTick);
-    if (started) nextTick = win.setTimeout(paint, 1000 - ms % 1000);
+    nextTick = 0;
+    pill.classList.toggle('is-time', mode === 'time');
+    if (mode === 'off') {
+      pill.classList.remove('is-warning', 'is-overtime');
+      return;
+    }
+    if (mode === 'time') {
+      const now = new Date();
+      const time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+      const delay = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
+      nextTick = win.setTimeout(paint, Math.max(50, delay));
+      pill.classList.remove('is-warning', 'is-overtime');
+      if (iconName !== 'clock') {
+        iconName = 'clock';
+        setIcon(icon, iconName);
+      }
+      if (digits.textContent !== time) digits.textContent = time;
+      const label = 'Uhrzeit ' + time;
+      if (pill.getAttribute('aria-label') !== label) pill.setAttribute('aria-label', label);
+      return;
+    }
     tick(ms);
+    if (started) nextTick = win.setTimeout(paint, 1000 - ms % 1000);
     const seconds = Math.floor(ms / 1000);
     const countdown = total > 0;
     const time = countdown ? total - seconds : seconds;
     const abs = Math.abs(time);
     pill.classList.toggle('is-warning', countdown && time <= warning && time > 0);
     pill.classList.toggle('is-overtime', countdown && time <= 0);
-    if (running !== !!started) {
-      running = !!started;
-      setIcon(icon, running ? 'pause' : 'play');
+    const nextIcon = started ? 'pause' : 'play';
+    if (iconName !== nextIcon) {
+      iconName = nextIcon;
+      setIcon(icon, nextIcon);
     }
     const display = (time < 0 ? '-' : '') +
       pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
     if (digits.textContent !== display) digits.textContent = display;
-    const label = display + (running ? ' pausieren' : ' starten');
+    const label = display + (started ? ' pausieren' : ' starten');
     if (pill.getAttribute('aria-label') !== label) pill.setAttribute('aria-label', label);
   }
   let hold = 0, reset = false;
@@ -41,12 +65,12 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     hold = 0;
   }
   component.registerDomEvent(pill, 'pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (mode !== 'timer' || !e.isPrimary || e.button !== 0) return;
     cancelHold();
     reset = false;
     hold = win.setTimeout(() => {
       reset = true;
-      if (locked()) return;
+      if (mode !== 'timer' || locked()) return;
       started = elapsed = 0;
       paint();
     }, 800);
@@ -55,8 +79,12 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     component.registerDomEvent(pill, event, cancelHold);
   component.registerDomEvent(pill, 'contextmenu', e => e.preventDefault());
   component.registerDomEvent(win, 'blur', cancelHold);
+  component.registerDomEvent(pill.ownerDocument, 'visibilitychange', () => {
+    if (mode !== 'off' && !pill.ownerDocument.hidden) paint();
+  });
   component.register(cancelHold);
   pill.onclick = e => {
+    if (mode !== 'timer') return;
     // Releasing a long press also produces a click.
     if (reset && e.detail > 0) {
       reset = false;
@@ -72,7 +100,14 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     read: (): TimerState => ({ elapsed: elapsedMs(), running: !!started }),
     duration: (seconds: number) => { total = seconds; paint(); },
     reset: (run = false) => { elapsed = 0; started = run ? Date.now() : 0; paint(); },
-    stop: () => { elapsed = elapsedMs(); started = 0; paint(); return elapsed; }
+    stop: () => { elapsed = elapsedMs(); started = 0; paint(); return elapsed; },
+    setMode: (next: ClockMode) => {
+      if (next === mode) return;
+      mode = next;
+      cancelHold();
+      reset = false;
+      paint();
+    }
   };
 }
 

@@ -18,7 +18,7 @@ Die Screenshots zeigen die erste Seite der Testnotiz [`examples/stage-mode-featu
 
 1. Öffne deine Notiz und wähle in der Befehlspalette **Stage Mode: Stage Mode öffnen**. Alternativ klickst du auf das Präsentationssymbol in der Seitenleiste. Ohne geöffnete Markdown-Notiz erscheint ein Hinweis. Auf dem Handy öffnet Stage Mode die Notiz im Vollbild und blendet Obsidians untere Navigation aus; beim Beenden wird sie wiederhergestellt.
 2. Stelle unter **Aa** die Schriftgröße (16–52 px in Zweierschritten), die Schriftart (Sans, Offen, Serif oder Theme = deine Obsidian-Schrift), den Zeilenabstand (Kompakt, Normal, Luftig) und das Farbschema (Papier, Gelb, Hell, Dunkel) ein. Unter **Thema → Gelb** findest du das warme Gelb einer Moderationskarte. Die Seiten passen sich an Fenstergröße und Drehung an und halten Abstände für Geräte mit Aussparung oder Home-Indikator frei; bei reduzierter Bewegung entfällt die Einblend-Animation der Gliederung. Die dünne Leiste am unteren Rand zeigt den Seitenfortschritt.
-3. Tippe auf die Uhr oben in der Mitte, sobald dein Vortrag beginnt. Ein weiterer Tipp pausiert sie.
+3. Tippe auf die Uhr oben in der Mitte, sobald dein Vortrag beginnt. Ein weiterer Tipp pausiert sie. Standardmäßig ist die Uhr eine Stoppuhr; unter **Einstellungen → Stage Mode → Zeit und Gliederung** oder in den Sitzungsoptionen kannst du sie auf eine Uhrzeit umstellen oder ausblenden.
 4. Zum Beenden drückst du zweimal **Esc** innerhalb von drei Sekunden. Auf dem Touchscreen tippst du in die Mitte, dann auf **Beenden** und **Wirklich beenden?**. Bei großen Bildern oder Callouts erreichst du **Beenden …** auch über die Seitenzahl oben rechts.
 
 ## Navigation
@@ -43,7 +43,7 @@ Beenden ist zweistufig: Einmal **Esc** oder **Beenden** bereitet das Beenden vor
 
 ## Manuskript und Optionen
 
-Unter **Einstellungen → Stage Mode** wählst du die Funktionen für diesen Vault; sie gelten ab dem nächsten Öffnen. **Aa → Optionen für diese Sitzung** enthält die Schnellschalter (An/Aus) der aktuellen Sitzung. Ausgenommen sind **Gesperrt starten**, **Bildschirm wach halten** und **Sync Engine pausieren**: Sie stehen nur in den Plugin-Einstellungen (Gruppen: Darstellung, Zeit und Gliederung, Bibel und Regie, Notizen, Sperre, Integration) — die ersten beiden kannst du zusätzlich pro Notiz setzen (siehe Tabelle unten), `pauseSync` nur dort. Die Auswahl der Schrift, des Farbschemas, des Abstands und des Seitenumbruchs bleibt wie bisher auf dem Gerät gespeichert.
+Unter **Einstellungen → Stage Mode** wählst du die Funktionen für diesen Vault; sie gelten ab dem nächsten Öffnen. **Aa → Optionen für diese Sitzung** enthält die Schnellschalter der aktuellen Sitzung; die Uhr wechselt dort zwischen Stoppuhr, Uhrzeit und Aus. Ausgenommen sind **Gesperrt starten**, **Bildschirm wach halten** und **Sync Engine pausieren**: Sie stehen nur in den Plugin-Einstellungen (Gruppen: Darstellung, Zeit und Gliederung, Bibel und Regie, Notizen, Sperre, Integration) — die ersten beiden kannst du zusätzlich pro Notiz setzen (siehe Tabelle unten), `pauseSync` nur dort. Die Auswahl der Schrift, des Farbschemas, des Abstands und des Seitenumbruchs bleibt wie bisher auf dem Gerät gespeichert.
 
 Stage Mode zeigt immer die vollständige Notiz als Manuskript. Die Gliederung dient zum Springen zwischen Seiten. Nummerierte Listen behalten ihre Nummerierung (Startwert und Reihenfolge), wenn sie auf mehrere Seiten aufgeteilt werden.
 
@@ -149,7 +149,8 @@ Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben
 
 | Schlüssel | Bedeutung |
 | --- | --- |
-| `clock`, `progress`, `preview` | Uhr, Fortschritt, nächste Zeile |
+| `clock` | Uhr: `timer` (Stoppuhr), `time` (aktuelle Uhrzeit) oder `off` (aus); `true`/`false` gelten weiter als `timer`/`off` |
+| `progress`, `preview` | Fortschritt, nächste Zeile |
 | `warning` | Vorwarnzeit in Sekunden, 0 schaltet sie ab |
 | `bibleZoom`, `biblePreview` | Leseansicht und Ankündigung der nächsten Lesestelle (beide standardmäßig an) |
 | `autoBible`, `cues`, `highlight` | Automatische Bibel-Erkennung im Fließtext (Standard aus), Regie, Kernaussagen (Fettgedrucktes als Textmarker) |
@@ -158,7 +159,7 @@ Unter `stage:` im YAML-Kopf kannst du die folgenden Werte einzeln überschreiben
 | `lock` | Gesperrt starten |
 | `appearance`, `links`, `reset`, `exit` | Schutz der jeweiligen Funktion bei aktiver Sperre |
 
-Alle Schalter verwenden `true` oder `false`. Die Funktion zum Wachhalten benötigt Unterstützung durch das Gerät.
+Alle übrigen Schalter verwenden `true` oder `false`; `clock` akzeptiert `timer`, `time`, `off` (oder weiterhin `true`/`false`). Die Funktion zum Wachhalten benötigt Unterstützung durch das Gerät.
 
 ## Eine Notiz vorbereiten
 
@@ -211,7 +212,8 @@ Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schli
 
 ### Timer und Wiederaufnahme
 
-- Ohne `duration` zählt die Uhr aufwärts. Mit `duration: 0` zählt sie immer aufwärts. Positive Werte — auch gebrochen wie `2.5` — geben die Vortragsdauer in Minuten an.
+- **Uhr-Modus:** Unter **Zeit und Gliederung → Uhr** (bzw. in den Sitzungsoptionen) wählst du `Stoppuhr`, `Uhrzeit` oder `Aus`. Im Modus `Uhrzeit` zeigt die Uhr die aktuelle Ortszeit (24-Stunden-Format `HH:MM`) und reagiert nicht auf Tippen oder langes Drücken; `duration`, `warning` und der Schutz für das Zurücksetzen spielen dort keine Rolle. Ausgeblendet ist die Uhr nur im Modus `Aus`; in der Bibel-Leseansicht bleibt sie wie gewohnt sichtbar.
+- Ohne `duration` zählt die Stoppuhr aufwärts. Mit `duration: 0` zählt sie immer aufwärts. Positive Werte — auch gebrochen wie `2.5` — geben die Vortragsdauer in Minuten an.
 - Standardmäßig warnt der Countdown bei zwei Minuten Restzeit. Auf dem gelben Hintergrund erscheint die Warnung in dunklem Orange. Ab null wird er rot und zeigt die überzogene Zeit mit Minuszeichen an. Denselben Warnwert (Sekunden, 0 = aus) stellst du in den Plugin-Einstellungen unter **Warnung vor Ablauf** für alle Notizen ein; er gilt ab dem nächsten Öffnen.
 - Halte die Uhr **0,8 Sekunden** gedrückt, um sie zu stoppen und auf den Ausgangswert zurückzusetzen.
 - Öffnest du dieselbe Notiz innerhalb von **fünf Minuten** erneut in Stage Mode, kehrst du zur letzten Leseposition zurück. Eine laufende Uhr läuft weiter, eine pausierte bleibt stehen. Die Unterbrechung zählt nicht mit.
@@ -225,7 +227,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.6.8.zip`. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke ihn unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Fertige Pakete findest du unter [GitHub Releases](https://github.com/yvesdaeschle/stage-mode/releases/latest): Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main` (und für Tags `v<Version>` bzw. manuell), ob zur Version in `manifest.json` schon ein Release existiert. Bei einer neuen Version führt er `npm run verify` aus und lädt `stage-mode-<Version>.zip` sowie `main.js`, `manifest.json` und `styles.css` an das Release `<Version>` hoch. Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.7.0.zip` lokal. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke das Release-Archiv unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 

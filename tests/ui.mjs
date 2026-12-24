@@ -171,7 +171,8 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.stage-mode-overlay').count(),1);
     await page.evaluate(()=>{plugin.close();plugin.app.metadataCache.getFileCache=()=>({frontmatter:{duration:0,stage:{clock:false,plan:false,progress:false,practice:false,bible:false,cues:false,view:'Disposition'}}});openStage()});
     await check();
-    assert.equal(await page.evaluate(()=>plugin.stage.prefs.clock),false);
+    assert.equal(await page.evaluate(()=>plugin.stage.prefs.clock),'off');
+    assert.equal(await page.locator('.sm-clock').isVisible(),false);
     assert.equal(await page.locator('.sm-progress').isVisible(),false);
     assert.equal(await page.locator('.sm-cue').count(),0);
     assert.equal(await page.locator('.sm-reading').count(),1);
@@ -464,6 +465,43 @@ for(const engine of [webkit,chromium]) {
     await page.locator('.footnote-ref a').click();
     assert.equal(await page.evaluate(()=>plugin.stage.index),1);
     await page.evaluate(()=>{plugin.stage.lock(false);plugin.close()});
+    await page.evaluate(()=>{
+      window.fixture='<h2>A</h2><p>Text</p>';
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{clock:'time',preview:false}}});
+      openStage();
+    });
+    await check();
+    const clockTime = await page.evaluate(()=>{
+      const d=new Date();
+      return [plugin.stage.clock.textContent,
+        String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')];
+    });
+    assert.equal(clockTime[0],clockTime[1]);
+    assert.ok(await page.locator('.sm-clock .lucide-clock').count()===1);
+    assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),false);
+    await page.locator('.sm-clock').tap();
+    assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),false);
+    await page.evaluate(()=>plugin.stage.panel(plugin.stage.menu));
+    await page.locator('.sm-menu summary').evaluate(b=>b.click());
+    await page.getByText('Uhr: Uhrzeit',{exact:true}).evaluate(b=>b.click());
+    assert.equal(await page.locator('.sm-clock').isVisible(),false);
+    await page.getByText('Uhr: Aus',{exact:true}).evaluate(b=>b.click());
+    assert.equal(await page.locator('.sm-clock').isVisible(),true);
+    assert.equal(await page.locator('.sm-clock').textContent(),'00:00');
+    await page.evaluate(()=>plugin.stage.panel());
+    await page.locator('.sm-clock').tap();
+    assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
+    await page.evaluate(()=>plugin.stage.panel(plugin.stage.menu));
+    await page.getByText('Uhr: Stoppuhr',{exact:true}).evaluate(b=>b.click());
+    assert.ok(await page.locator('.sm-clock .lucide-clock').count()===1);
+    assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
+    const afterTime = await page.evaluate(()=>{
+      const d=new Date();
+      return [plugin.stage.clock.textContent,
+        String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')];
+    });
+    assert.equal(afterTime[0],afterTime[1]);
+    await page.evaluate(()=>plugin.close());
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, manuscript-only cards and lock passed');
   } finally {await browser.close()}

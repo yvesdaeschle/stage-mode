@@ -1,7 +1,7 @@
 import { scriptureLoader } from './scripture';
 import { pauseSync } from './sync';
 import { cards, setBibleZoom } from './cards';
-import { keys, options, Options, StageSettings, switches } from './options';
+import { ClockMode, clockLabels, keys, options, Options, StageSettings, switches } from './options';
 import { App, Component, MarkdownRenderer, MarkdownView, Modal, Notice, Platform, Plugin, Scope, setIcon, TFile } from 'obsidian';
 import { Block, blocks, measure, Mode, paginate, sections } from './pages';
 import { button, setupMenu } from './preferences';
@@ -46,7 +46,9 @@ export default class StageMode extends Plugin {
       const session = { ...config };
       if (prior?.prefs && prior.baseline) {
         for (const key of keys) {
-          if (config[key] === prior.baseline[key]) session[key] = prior.prefs[key];
+          if (config[key] !== prior.baseline[key]) continue;
+          if (key === 'clock') session.clock = prior.prefs.clock;
+          else session[key] = prior.prefs[key];
         }
       }
       session.pauseSync = prefs.pauseSync;
@@ -146,7 +148,7 @@ class Stage extends Component {
     this.next.ariaLabel = 'Nächste Seite';
     this.clock.classList.add('sm-clock');
     this.watch = timer(this, this.clock, duration, this.resume?.timer,
-      () => this.locked && this.prefs.reset, () => {}, this.prefs.warning);
+      () => this.locked && this.prefs.reset, () => {}, this.prefs.warning, this.prefs.clock);
     if (this.prefs.awake) keepAwake(this, this.doc);
     button(this.zen, 'Gliederung', () => this.panel(this.drawer));
     const exit = button(this.zen, '', () => this.requestExit());
@@ -258,8 +260,18 @@ class Stage extends Component {
     this.lockButton = button(actions, 'Sperren', () => { this.panel(); this.lock(!this.locked); });
     const details = this.menu.createEl('details');
     details.createEl('summary', {text:'Optionen für diese Sitzung'});
+    const clockOrder: ClockMode[] = ['timer', 'time', 'off'];
     for (const key of keys) {
       if (['lock','awake','pauseSync'].includes(key)) continue;
+      if (key === 'clock') {
+        const item = button(details, 'Uhr: ' + clockLabels[this.prefs.clock], () => {
+          const next = clockOrder[(clockOrder.indexOf(this.prefs.clock) + 1) % clockOrder.length];
+          this.prefs.clock = next;
+          item.textContent = 'Uhr: ' + clockLabels[next];
+          this.applyClock();
+        });
+        continue;
+      }
       const item = button(details, switches[key][0], () => {
         this.prefs[key] = !this.prefs[key];
         item.setAttribute('aria-pressed', String(this.prefs[key]));
@@ -269,7 +281,6 @@ class Stage extends Component {
         }
         if (['appearance','links','reset','exit'].includes(key)) return;
         if (key === 'progress') { this.progress.hidden = !this.prefs.progress; return; }
-        if (key === 'clock') { this.clock.hidden = !this.prefs.clock; return; }
         if (key === 'bibleZoom') {
           if (this.content) setBibleZoom(this.content, this.prefs.bibleZoom);
           return;
@@ -279,6 +290,17 @@ class Stage extends Component {
       });
       item.setAttribute('aria-pressed', String(this.prefs[key]));
     }
+  }
+
+  private timerTitle() {
+    return this.locked && this.prefs.reset ? 'Start / Pause' : 'Start / Pause · Zum Zurücksetzen 0,8 Sekunden gedrückt halten';
+  }
+
+  private applyClock() {
+    this.watch.setMode(this.prefs.clock);
+    this.clock.hidden = this.prefs.clock === 'off';
+    this.clock.title = this.prefs.clock === 'time' ? 'Aktuelle Uhrzeit'
+      : this.prefs.clock === 'timer' ? this.timerTitle() : '';
   }
 
   private lock(on: boolean) {
@@ -292,7 +314,8 @@ class Stage extends Component {
       this.aa.createSpan({cls:'sm-caret'});
     }
     this.aa.ariaLabel = protectedMenu ? 'Vortrag entsperren' : 'Darstellung und Vortrag';
-    this.clock.title = on && this.prefs.reset ? 'Start / Pause' : 'Start / Pause · Zum Zurücksetzen 0,8 Sekunden gedrückt halten';
+    this.clock.title = this.prefs.clock === 'time' ? 'Aktuelle Uhrzeit'
+      : this.prefs.clock === 'timer' ? this.timerTitle() : '';
   }
 
   private snapshot(timer: TimerState): Resume {
@@ -375,6 +398,10 @@ class Stage extends Component {
     reader.append(card);
     this.root.classList.add('sm-reading-mode');
     this.clock.hidden = false;
+    if (this.prefs.clock === 'off') {
+      this.watch.setMode('timer');
+      this.clock.title = this.timerTitle();
+    }
     reader.tabIndex = -1;
     reader.focus({preventScroll:true});
     this.closeReader = () => {
@@ -382,7 +409,7 @@ class Stage extends Component {
       marker.replaceWith(card);
       reader.remove();
       this.root.classList.remove('sm-reading-mode');
-      this.clock.hidden = !this.prefs.clock;
+      this.applyClock();
       content.hidden = false;
       content.scrollTop = scroll;
       this.root.focus({preventScroll:true});
@@ -553,7 +580,7 @@ class Stage extends Component {
     for (const group of this.groups) for (const node of group) node.classList.remove('sm-off');
     this.root.classList.toggle('sm-highlight', this.prefs.highlight);
     this.progress.hidden = !this.prefs.progress;
-    this.clock.hidden = !this.prefs.clock;
+    this.applyClock();
     this.preview.hidden = !this.prefs.preview && !(this.prefs.biblePreview && el.querySelector('.sm-reading'));
     for (const area of el.querySelectorAll<HTMLTextAreaElement>('textarea.sm-note-input')) this.growNote(area);
     this.pages = paginate(measure(this.groups, this.prefs.smart), this.mode, el.clientHeight);
