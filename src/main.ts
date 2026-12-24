@@ -473,8 +473,11 @@ class Stage extends Component {
   }
 
   private viewportBaseline = 0;
+  private keyboardHeight = 0;
+  private liftedBox?: HTMLElement;
+  private lift = 0;
 
-  private keyboardInset() {
+  private viewportInset() {
     const viewport = this.win.visualViewport;
     if (!viewport || (viewport.scale ?? 1) > 1.01) return 0; // pinch zoom is not a keyboard
     // Android shrinks innerHeight together with the visual viewport when the keyboard
@@ -483,7 +486,13 @@ class Stage extends Component {
     const focused = this.doc.activeElement?.matches('textarea.sm-note-input');
     this.viewportBaseline = focused ?
       Math.max(this.viewportBaseline, this.win.innerHeight) : this.win.innerHeight;
-    return Math.max(0, this.viewportBaseline - viewport.height);
+    return Math.max(0, this.viewportBaseline - Math.min(viewport.height, this.win.innerHeight));
+  }
+
+  private keyboardInset() {
+    // In Obsidian's iOS WebView the visual viewport barely changes when the keyboard
+    // opens, so the Capacitor-reported height is the reliable signal there.
+    return Math.max(this.viewportInset(), this.keyboardHeight);
   }
 
   private viewportKey = '';
@@ -514,6 +523,38 @@ class Stage extends Component {
     const active = this.doc.activeElement as HTMLElement | null;
     if (keyboard && active?.matches('textarea.sm-note-input')) this.growNote(active as HTMLTextAreaElement);
     if (active?.matches('textarea.sm-note-input')) this.revealNote(active as HTMLTextAreaElement);
+    else this.clearLift();
+  }
+
+  private clearLift() {
+    if (this.liftedBox) this.liftedBox.style.transform = '';
+    this.liftedBox = undefined;
+    this.lift = 0;
+  }
+
+  // Scrolling the content is not always enough (the page fits the screen, so there is
+  // no scroll room once the keyboard covers the bottom). Lift the editing box itself
+  // until its bottom edge sits above the keyboard, wherever that edge currently is.
+  private liftNote(box: HTMLElement) {
+    if (this.liftedBox !== box) {
+      this.clearLift();
+      this.liftedBox = box;
+    }
+    const viewportInset = this.viewportInset();
+    const inset = Math.max(viewportInset, this.keyboardHeight);
+    if (inset <= 0) {
+      this.clearLift();
+      return;
+    }
+    const viewport = this.win.visualViewport;
+    // Keyboard top in client-rect coordinates. Subtracting only the part of the
+    // keyboard that the visual viewport did not already exclude keeps this correct
+    // whether the WebView resized (viewport shrank) or the keyboard just overlays it.
+    const visibleBottom = viewport ? Math.min(viewport.height, this.win.innerHeight) : this.win.innerHeight;
+    const keyboardTop = visibleBottom - Math.max(0, inset - viewportInset);
+    const rect = box.getBoundingClientRect();
+    this.lift = Math.max(0, rect.bottom + this.lift - (keyboardTop - 12));
+    box.style.transform = this.lift ? `translateY(-${this.lift}px)` : '';
   }
 
   private revealNote(area?: HTMLTextAreaElement) {
@@ -535,6 +576,7 @@ class Stage extends Component {
     }
     else if (boxRect.top < top) content.scrollTop -= top - boxRect.top;
     else if (boxRect.bottom > bottom) content.scrollTop += Math.min(boxRect.bottom - bottom, boxRect.top - top);
+    this.liftNote(box);
     this.updateScroll();
   }
 
@@ -637,6 +679,7 @@ class Stage extends Component {
         this.editingNote = false;
         box.classList.remove('sm-editing');
         area.style.height = '';
+        this.clearLift();
         if (!this.noteConflicts.has(id) &&
             normalizeNoteValue(area.value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
         void this.previewNote(id, box, this.noteValues.get(id) ?? area.value);
@@ -877,6 +920,25 @@ class Stage extends Component {
       });
     }
     this.applyViewport();
+    // Obsidian's mobile WebView does not resize for the keyboard, so also listen to the
+    // Capacitor Keyboard plugin, which reports the keyboard height directly.
+    const capacitorKeyboard = (this.win as unknown as { Capacitor?: { Plugins?: { Keyboard?: {
+      addListener(event: string, listener: (info: { height?: number }) => void): Promise<{ remove(): void }>;
+    } } } }).Capacitor?.Plugins?.Keyboard;
+    if (capacitorKeyboard?.addListener) {
+      const show: Array<[string, (info: { height?: number }) => void]> = [
+        ['keyboardWillShow', info => { this.keyboardHeight = info.height ?? 0; this.applyViewport(); }],
+        ['keyboardDidShow', info => { this.keyboardHeight = info.height ?? 0; this.applyViewport(); }],
+        ['keyboardWillHide', () => { this.keyboardHeight = 0; this.applyViewport(); }],
+        ['keyboardDidHide', () => { this.keyboardHeight = 0; this.applyViewport(); }]
+      ];
+      for (const [event, listener] of show) {
+        try {
+          const handle = capacitorKeyboard.addListener(event, listener);
+          this.register(() => { void handle.then(h => h.remove()).catch(() => {}); });
+        } catch { /* keyboard plugin unavailable */ }
+      }
+    }
     this.registerDomEvent(this.frame, 'load', reflow, true);
     // Obsidian and Scripture cards may fill embeds after MarkdownRenderer resolves.
     const embeds = new MutationObserver(records => {

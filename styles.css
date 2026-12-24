@@ -491,12 +491,9 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 }
 .stage-mode-overlay.sm-keyboard .sm-frame { --sm-footer: 24px; }
 .stage-mode-overlay.sm-keyboard .sm-preview { display: none; }
-/* Keep the box being typed in pinned above the keyboard, whatever the scroll position. */
-.stage-mode-overlay.sm-keyboard .sm-note.sm-editing {
-  position: sticky;
-  bottom: 8px;
-  z-index: 6;
-}
+/* The editing box is lifted above the keyboard with a transform (see liftNote);
+   keep it drawn above the content it overlaps while typing. */
+.stage-mode-overlay .sm-note.sm-editing { z-index: 6; }
 .stage-mode-overlay .stage-mode-content .sm-note:focus-within {
   outline: 2px solid color-mix(in srgb, var(--sm-blue) 55%, transparent);
   outline-offset: 1px;
