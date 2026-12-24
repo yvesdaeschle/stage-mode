@@ -46,9 +46,7 @@ export default class StageMode extends Plugin {
       const session = { ...config };
       if (prior?.prefs && prior.baseline) {
         for (const key of keys) {
-          if (config[key] !== prior.baseline[key]) continue;
-          if (key === 'clock') session.clock = prior.prefs.clock;
-          else session[key] = prior.prefs[key];
+          if (config[key] === prior.baseline[key]) (session as Record<string, unknown>)[key] = prior.prefs[key];
         }
       }
       session.pauseSync = prefs.pauseSync;
@@ -69,7 +67,12 @@ export default class StageMode extends Plugin {
     this.addCommand({ id: 'open', name: 'Stage Mode öffnen', callback: open });
     this.addRibbonIcon('presentation', 'Stage Mode öffnen', open);
     if (typeof this.registerObsidianProtocolHandler === 'function') {
+      let lastReload = 0;
       this.registerObsidianProtocolHandler('stage-mode-reload', () => {
+        // Rate-limit: a link in a note or web page must not repeatedly reload the plugin.
+        const now = Date.now();
+        if (now - lastReload < 10_000) return;
+        lastReload = now;
         if (this.stage) {
           new Notice('Stage Mode läuft noch. Bitte zuerst beenden.');
           return;
@@ -78,7 +81,10 @@ export default class StageMode extends Plugin {
           disablePlugin?: (id: string, save?: boolean) => Promise<void>;
           enablePlugin?: (id: string, save?: boolean) => Promise<boolean>;
         } }).plugins;
-        if (typeof plugins?.disablePlugin !== 'function' || typeof plugins.enablePlugin !== 'function') return;
+        if (typeof plugins?.disablePlugin !== 'function' || typeof plugins.enablePlugin !== 'function') {
+          new Notice('Stage Mode konnte nicht neu geladen werden. Bitte Plugin manuell neu laden.');
+          return;
+        }
         const disable = plugins.disablePlugin.bind(plugins);
         const enable = plugins.enablePlugin.bind(plugins);
         window.setTimeout(() => {

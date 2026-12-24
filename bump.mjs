@@ -19,7 +19,11 @@ if (arg && /^(patch|minor|major)$/.test(arg)) {
 } else {
   throw Error('Usage: npm run bump -- <patch|minor|major|x.y.z>');
 }
-if (next === current) throw Error(`Version is already ${current}.`);
+const nums = v => v.split('.').map(Number);
+const [a, b] = [nums(next), nums(current)];
+const cmp = a.findIndex((n, i) => n !== b[i]);
+if (cmp === -1) throw Error(`Version is already ${current}.`);
+if (a[cmp] < b[cmp]) throw Error(`Version ${next} is lower than current ${current}.`);
 
 manifest.version = next;
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');

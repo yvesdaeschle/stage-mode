@@ -34,14 +34,15 @@ const errorText = error => {
   const stderr = error?.stderr?.toString().trim();
   return (stderr || error?.message || String(error)).split(/\r?\n/)[0];
 };
+class VaultMismatch extends Error {}
 const cliState = () => {
   try {
     const result = cli('eval','code=JSON.stringify([app.vault.adapter.basePath,!!app.plugins.plugins["stage-mode"]?.stage,app.vault.configDir])');
     const [path, active, dir] = JSON.parse(result.replace(/^=>\s*/, ''));
-    if (resolve(path) !== resolve(vault) || dir !== '.obsidian') throw Error('CLI and target vault do not match.');
+    if (resolve(path) !== resolve(vault) || dir !== '.obsidian') throw new VaultMismatch('CLI and target vault do not match.');
     return { available:true, active:!!active };
   } catch (error) {
-    if (error?.message === 'CLI and target vault do not match.') throw error;
+    if (error instanceof VaultMismatch) throw error;
     return { available:false, active:false, error:errorText(error) };
   }
 };
@@ -93,7 +94,14 @@ async function install(values, written = []) {
   }
 }
 async function update() {
-  const probe = () => reload || automatic ? cliState() : { available:true, active:false };
+  let down; // After one failed CLI probe, skip further (slow) probes in this run.
+  const probe = () => {
+    if (!(reload || automatic)) return { available:true, active:false };
+    if (down) return down;
+    const state = cliState();
+    if (!state.available) down = state;
+    return state;
+  };
   let status = probe();
   if (status.available && status.active) return false;
   let next;
@@ -166,7 +174,7 @@ async function update() {
     throw error;
   }
   if (reloadMode === 'uri') {
-    console.warn('Obsidian CLI unavailable (' + cliWarning + '). Requested reload through Obsidian; restart Obsidian once if the plugin stays unchanged.');
+    console.warn('Obsidian CLI unavailable (' + cliWarning + '). Requested reload through Obsidian (deferred if a talk is running); restart Obsidian once if the plugin stays unchanged.');
   } else if (reloadMode === 'manual' && reload) {
     console.warn('Could not contact Obsidian' + (cliWarning ? ' (' + cliWarning + ')' : '') + '. Reload the plugin manually or restart Obsidian.');
   }

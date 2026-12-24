@@ -3,6 +3,7 @@ name: Release Stage Mode
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'assets/**', 'examples/**', 'LICENSE']
     tags: ['v*']
   workflow_dispatch:
 
@@ -63,9 +64,9 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            gh release create "$TAG" --verify-tag --title "Stage Mode $VERSION" --generate-notes
+            gh release create "$TAG" --draft --verify-tag --title "Stage Mode $VERSION" --generate-notes
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "Stage Mode $VERSION" --generate-notes
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Stage Mode $VERSION" --generate-notes
           fi
           gh release upload "$TAG" \
             "releases/stage-mode-$VERSION.zip" \
@@ -73,6 +74,7 @@ jobs:
             manifest.json \
             styles.css \
             --clobber
+          gh release edit "$TAG" --draft=false
       - name: Keep only the two newest releases
         env:
           GH_TOKEN: ${{ github.token }}
