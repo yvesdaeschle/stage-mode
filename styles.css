@@ -75,7 +75,8 @@
 }
 .stage-mode-overlay > .sm-zen[hidden],
 .stage-mode-overlay > [hidden],
-.stage-mode-overlay .sm-section .sm-off,
+.stage-mode-overlay .sm-section .sm-off { display: none; }
+/* Own rule: an engine without :has() must not drop the page hiding above. */
 .stage-mode-overlay .sm-list:not(:has(.sm-item:not(.sm-off))) { display: none; }
 .stage-mode-overlay > header {
   position: relative;
@@ -464,7 +465,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   font-size:14px;
   pointer-events:none;
 }
-.stage-mode-overlay:has(.sm-preview:not([hidden])) .sm-frame { --sm-footer: 60px; }
+.stage-mode-overlay.sm-has-preview .sm-frame { --sm-footer: 60px; }
 .stage-mode-overlay .sm-zen { z-index: 20; }
 .stage-mode-overlay .stage-mode-content .sm-cue {
   font: 600 .8em/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
@@ -719,7 +720,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   .stage-mode-overlay .sm-menu {top:calc(var(--sm-top) + 52px);max-height:calc(100% - var(--sm-top) - var(--sm-bottom) - 56px);}
   .stage-mode-overlay .sm-drawer {top:calc(var(--sm-top) + 52px);}
   .stage-mode-overlay .sm-frame {padding-top:2px;--sm-footer:26px;}
-  .stage-mode-overlay:has(.sm-preview:not([hidden])) .sm-frame {--sm-footer:38px;}
+  .stage-mode-overlay.sm-has-preview .sm-frame {--sm-footer:38px;}
   .stage-mode-overlay .sm-progress {bottom:calc(var(--sm-bottom) + 6px);}
   .stage-mode-overlay .sm-preview {bottom:calc(var(--sm-bottom) + 12px);}
   .stage-mode-overlay .sm-zen {bottom:calc(var(--sm-bottom) + 12px);}

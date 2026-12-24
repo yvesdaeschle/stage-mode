@@ -41,7 +41,7 @@ export function button(parent: HTMLElement, label: string, action: () => void) {
 }
 
 export function setupMenu(root: HTMLElement, menu: HTMLElement, override: unknown,
-  change: (mode: Mode, rerender: boolean) => void) {
+  change: (mode: Mode, rerender: boolean, relayout: boolean) => void) {
   const win = root.ownerDocument.defaultView!;
   const prefs: Prefs = preferences(win);
   const localBreaks = valid(modes, override);
@@ -54,10 +54,10 @@ export function setupMenu(root: HTMLElement, menu: HTMLElement, override: unknow
     root.style.setProperty('--sm-leading', String(spacing[prefs.space]));
     refresh.forEach(fn => fn());
   }
-  function save(rerender = false) {
+  function save(rerender = false, relayout = true) {
     try { win.localStorage.setItem(key, JSON.stringify(prefs)); } catch {}
     apply();
-    change(mode, rerender);
+    change(mode, rerender, relayout);
   }
   function row(name: string) {
     menu.createDiv({ cls: 'sm-label', text: name });
@@ -81,7 +81,8 @@ export function setupMenu(root: HTMLElement, menu: HTMLElement, override: unknow
         const previous = mode;
         if (field === 'breaks') mode = option as Mode;
         if (field !== 'breaks' || !localBreaks) prefs[field] = option;
-        save((previous === 'hr') !== (mode === 'hr'));
+        // A paper colour never changes the page geometry, so it needs no new pagination.
+        save((previous === 'hr') !== (mode === 'hr'), field !== 'theme');
       });
       if (field === 'theme') item.style.setProperty('--swatch', String(options[option]));
       refresh.push(() => item.setAttribute('aria-pressed',

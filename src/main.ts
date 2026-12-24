@@ -217,10 +217,11 @@ class Stage extends Component {
       this.root.remove();
       this.prior?.focus?.({ preventScroll: true });
     });
-    this.mode = setupMenu(this.root, this.menu, fm?.breaks, (mode, rerender) => {
+    this.mode = setupMenu(this.root, this.menu, fm?.breaks, (mode, rerender, relayout) => {
       this.mode = mode;
       if (rerender) void this.render();
-      else this.layout();
+      // Repeated A+/A− taps would each measure the whole manuscript; paginate once they settle.
+      else if (relayout) this.reflow(150);
     });
     this.tools();
     this.lock(this.prefs.lock);
@@ -398,9 +399,15 @@ class Stage extends Component {
         if (this.rendering !== owner) return;
         await this.applyNotes(group, owner, defs, seenNotes);
       }
+      // Pagination only needs each image's size. Decoding every photo up front costs seconds
+      // and a lot of memory on older devices; hidden pages decode when they are shown.
       const images = Array.from(el.querySelectorAll('img'), img => {
         img.loading = 'eager';
-        return img.decode();
+        img.decoding = 'async';
+        return img.complete ? undefined : new Promise<void>(resolve => {
+          img.addEventListener('load', () => resolve(), { once: true });
+          img.addEventListener('error', () => resolve(), { once: true });
+        });
       });
       const ready = Promise.allSettled([...images, this.doc.fonts.ready]);
       let timeout = 0;
@@ -471,16 +478,29 @@ class Stage extends Component {
     return Math.max(0, this.win.innerHeight - viewport.height);
   }
 
+  private viewportKey = '';
+
+  private reflow(delay = 200) {
+    this.win.clearTimeout(this.resizeId);
+    this.resizeId = this.win.setTimeout(() => this.layout(), delay);
+  }
+
   private applyViewport() {
     const viewport = this.win.visualViewport;
     const zoomed = !!viewport && (viewport.scale ?? 1) > 1.01;
     const height = viewport && !zoomed && viewport.height > 0 ? viewport.height : this.win.innerHeight;
     const top = viewport && !zoomed ? viewport.offsetTop : 0;
-    const style = this.root.style;
-    style.setProperty('--sm-vv-height', `${height}px`);
-    style.setProperty('--sm-vv-top', `${top}px`);
+    // Viewport events fire every frame while the keyboard slides or the page pans. Writing
+    // the inherited properties again would restyle the whole manuscript each time.
+    const key = height + ',' + top;
+    if (key !== this.viewportKey) {
+      this.viewportKey = key;
+      const style = this.root.style;
+      style.setProperty('--sm-vv-height', `${height}px`);
+      style.setProperty('--sm-vv-top', `${top}px`);
+    }
     const keyboard = this.keyboardInset() > 120;
-    this.root.classList.toggle('sm-keyboard', keyboard);
+    if (keyboard !== this.root.classList.contains('sm-keyboard')) this.root.classList.toggle('sm-keyboard', keyboard);
     const active = this.doc.activeElement as HTMLElement | null;
     if (keyboard && active?.matches('textarea.sm-note-input')) this.growNote(active as HTMLTextAreaElement);
     if (active?.matches('textarea.sm-note-input')) this.revealNote(active as HTMLTextAreaElement);
@@ -710,6 +730,7 @@ class Stage extends Component {
     this.progress.hidden = !this.prefs.progress;
     this.applyClock();
     this.preview.hidden = !this.prefs.preview && !(this.prefs.biblePreview && el.querySelector('.sm-reading'));
+    this.root.classList.toggle('sm-has-preview', !this.preview.hidden);
     for (const area of el.querySelectorAll<HTMLTextAreaElement>('textarea.sm-note-input')) {
       if (area.closest('.sm-note.sm-editing')) this.growNote(area);
       else area.style.height = '';
@@ -823,10 +844,7 @@ class Stage extends Component {
   }
 
   private inputs() {
-    const reflow = () => {
-      this.win.clearTimeout(this.resizeId);
-      this.resizeId = this.win.setTimeout(() => this.layout(), 200);
-    };
+    const reflow = () => this.reflow();
     const resize = () => {
       this.applyViewport();
       reflow();
