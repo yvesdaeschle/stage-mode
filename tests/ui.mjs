@@ -526,6 +526,12 @@ for(const engine of [webkit,chromium]) {
     await page.locator('.sm-menu summary').evaluate(b=>b.click());
     const clockModes = page.locator('.sm-clock-modes button');
     assert.deepEqual(await clockModes.allTextContents(),['Stoppuhr','Uhrzeit','Aus']);
+    const clockLayout = await page.locator('.sm-clock-row').evaluate(el => {
+      const label=el.querySelector('.sm-clock-label').getBoundingClientRect();
+      const modes=el.querySelector('.sm-clock-modes').getBoundingClientRect();
+      return {beside:modes.left>=label.right, inline:modes.top<label.bottom};
+    });
+    assert.deepEqual(clockLayout,{beside:true,inline:true});
     assert.deepEqual(await clockModes.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-pressed'))),['false','true','false']);
     assert.ok((await clockModes.evaluateAll(bs=>bs.map(b=>getComputedStyle(b,'::after').content))).every(v=>v==='none'),
       'Uhr-Modi dürfen nicht das Aus/An-Kürzel der Schalter anzeigen');

@@ -580,32 +580,49 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 }
 .stage-mode-overlay .sm-menu details button::after {content:'Aus';color:var(--sm-muted);}
 .stage-mode-overlay .sm-menu details button[aria-pressed=true]::after {content:'An';font-weight:600;color:var(--sm-green);}
-/* Clock mode is a three-way choice, not an on/off switch: show it as a segmented control. */
-.stage-mode-overlay .sm-menu details .sm-label {margin-top:12px;}
+/* Clock mode is a three-way choice: keep the usual row and put a compact switch beside the label. */
+.stage-mode-overlay .sm-menu details .sm-clock-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-height:40px;
+  padding:4px 6px;
+}
 .stage-mode-overlay .sm-menu details .sm-clock-modes {
+  display:flex;
   gap:2px;
-  margin-bottom:12px;
   padding:3px;
-  border-radius:14px;
+  border-radius:12px;
   background:var(--sm-surface);
 }
 .stage-mode-overlay .sm-menu details .sm-clock-modes button {
   display:block;
-  flex:1;
+  flex:0 0 auto;
   width:auto;
-  justify-content:center;
-  padding-inline:8px;
-  text-align:center;
-  white-space:nowrap;
+  min-height:30px;
+  padding:3px 8px;
+  border-radius:9px;
   background:transparent;
   color:var(--sm-muted);
+  font-size:13px;
+  line-height:1.25;
+  text-align:center;
+  white-space:nowrap;
 }
 .stage-mode-overlay .sm-menu details .sm-clock-modes button::after {content:none;}
 .stage-mode-overlay .sm-menu details .sm-clock-modes button[aria-pressed=true] {
   background:var(--sm-bg);
   color:var(--sm-ink);
   font-weight:600;
-  box-shadow:0 1px 4px #0002, 0 0 0 1px #8882;
+  box-shadow:0 1px 2px #0002;
+}
+@media (pointer:coarse), (max-width: 820px) {
+  .stage-mode-overlay .sm-menu details .sm-clock-modes button {
+    min-height:44px;
+    min-width:0;
+    padding-inline:10px;
+  }
 }
 .stage-mode-overlay .sm-drawer .sm-label {
   display:flex;
