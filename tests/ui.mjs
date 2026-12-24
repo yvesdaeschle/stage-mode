@@ -43,7 +43,16 @@ function setup() {
   }
   window.require = () => ({Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{},Notice:class{},
     Scope:class{constructor(){this.callbacks=[]}register(a,b,f){this.callbacks.push(f)}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
-    MarkdownRenderer:{render:(_,__,el)=>{if(el.matches('.sm-verse-text')) {el.createEl('p',{text:__});return} el.innerHTML=window.fixture || `
+    MarkdownRenderer:{render:(_,__,el)=>{
+      if(el.matches('.sm-verse-text')) {el.createEl('p',{text:__});return}
+      if(el.classList.contains('sm-note-view')){
+        const esc=text=>text.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+        el.innerHTML=__ ? __.split(/\n{2,}/).map(block=>/^> ?/.test(block)
+          ? '<blockquote><p>'+esc(block.replace(/^> ?/gm,''))+'</p></blockquote>'
+          : '<p>'+esc(block)+'</p>').join('') : '';
+        return;
+      }
+      el.innerHTML=window.fixture || `
       <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
       <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
       <div class="callout" data-callout="bibel"><div class="callout-title"><span class="callout-icon"></span>Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p><span class="internal-embed"></span></div></div>
@@ -420,6 +429,7 @@ for(const engine of [webkit,chromium]) {
     await check();
     assert.equal(await page.locator('textarea.sm-note-input').count(),1);
     assert.equal(await page.locator('textarea.sm-note-input').inputValue(),'Bisher');
+    assert.equal(await page.locator('.sm-note-view p').textContent(),'Bisher');
     assert.equal(await page.locator('.callout[data-callout="notiz-antworten"]').count(),1);
     assert.equal(await page.locator('.callout[data-callout="notiz"]').count(),1);
     const noteBox=page.locator('.sm-note');
@@ -440,6 +450,8 @@ for(const engine of [webkit,chromium]) {
     await page.waitForFunction(()=>window.noteSource.includes('> Zeile 12'),undefined,{timeout:4000});
     await page.locator('textarea.sm-note-input').fill('Antwort\n\n> Zitat');
     assert.ok(await page.locator('textarea.sm-note-input').evaluate(el=>el.scrollHeight<=el.clientHeight));
+    await page.locator('textarea.sm-note-input').blur();
+    await page.waitForFunction(()=>document.querySelector('.sm-note-view blockquote')?.textContent==='Zitat');
     await page.waitForFunction(()=>window.noteSource.includes('> > Zitat'),undefined,{timeout:4000});
     assert.equal(await page.evaluate(()=>window.noteSource),[
       '## A','',
@@ -451,6 +463,7 @@ for(const engine of [webkit,chromium]) {
     await page.evaluate(async()=>plugin.stage.render());
     await check();
     assert.equal(await page.locator('textarea.sm-note-input').inputValue(),'Antwort\n\n> Zitat');
+    assert.equal(await page.locator('.sm-note-view blockquote').textContent(),'Zitat');
     await page.locator('textarea.sm-note-input').focus();
     await page.evaluate(()=>{
       const s=plugin.stage, cb=window.stageScope.callbacks[0], before=s.index;
@@ -461,6 +474,61 @@ for(const engine of [webkit,chromium]) {
       if(document.activeElement?.matches('textarea')) throw Error('Escape did not blur');
     });
     await page.locator('textarea.sm-note-input').blur();
+    const keyboard = await page.evaluate(()=>{
+      const s=plugin.stage, root=s.root, area=document.querySelector('textarea.sm-note-input');
+      const own=Object.getOwnPropertyDescriptor(window,'visualViewport');
+      Object.defineProperty(window,'visualViewport',{configurable:true,value:{height:420,width:1280,offsetTop:20,offsetLeft:0}});
+      try {
+        area.focus();
+        s.applyViewport();
+        const box=area.closest('.sm-note'), content=area.closest('.stage-mode-content');
+        const c=content.getBoundingClientRect(), b=box.getBoundingClientRect();
+        return {
+          height:root.style.getPropertyValue('--sm-vv-height'),
+          top:root.style.getPropertyValue('--sm-vv-top'),
+          keyboard:root.classList.contains('sm-keyboard'),
+          bottom:getComputedStyle(root).getPropertyValue('--sm-bottom').trim(),
+          rect:root.getBoundingClientRect().height,
+          visible:b.top>=c.top-1 && b.bottom<=c.bottom+1,
+          preview:getComputedStyle(s.preview).display
+        };
+      } finally {
+        area.blur();
+        if (own) Object.defineProperty(window,'visualViewport',own);
+        else delete window.visualViewport;
+        s.applyViewport();
+      }
+    });
+    assert.equal(keyboard.height,'420px');
+    assert.equal(keyboard.top,'20px');
+    assert.equal(keyboard.keyboard,true);
+    assert.equal(keyboard.bottom,'0px');
+    assert.equal(keyboard.rect,420);
+    assert.equal(keyboard.visible,true);
+    assert.equal(keyboard.preview,'none');
+    await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      window.noteSource=[
+        '## Smart','',
+        '> [!notiz-smart] Notizen','>','> Inhalt','',
+        'Danach'
+      ].join('\n');
+      const callout=(type,title,text)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><p>${text}</p></div></div>`;
+      window.fixture='<h2>Smart</h2>'+callout('notiz-smart','Notizen','Inhalt')+'<p>Danach</p>';
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'hybrid',stage:{notes:true,preview:false,smart:true}}});
+      openStage();
+    });
+    await check();
+    const smart = await page.evaluate(()=>{
+      const s=plugin.stage, group=s.groups[0];
+      const visible=group.filter(el=>el.getClientRects().length);
+      const heading=visible[0], note=visible.find(el=>el.classList.contains('sm-note'));
+      const height=Math.ceil(note.getBoundingClientRect().bottom-heading.getBoundingClientRect().top+5);
+      s.content.style.height=height+'px';
+      s.layout();
+      return s.pages.map(page=>page.map(b=>b.el.classList.contains('sm-note')?'note':b.el.textContent.trim()));
+    });
+    assert.deepEqual(smart,[['Smart','note'],['Danach']]);
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       window.noteSource=[

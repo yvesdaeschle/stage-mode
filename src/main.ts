@@ -139,6 +139,7 @@ class Stage extends Component {
   private noteLabels = new Map<string, string>();
   private noteTimers = new Map<string, number>();
   private noteSavePromises = new Map<string, Promise<void>>();
+  private noteViews = new Map<string, Component>();
   private noteConflicts = new Set<string>();
   private editingNote = false;
   private rendering?: Component;
@@ -375,6 +376,8 @@ class Stage extends Component {
     if (this.groups) this.resume = this.snapshot(this.watch.read());
     this.editingNote = false;
     if (this.rendering) this.removeChild(this.rendering);
+    for (const owner of this.noteViews.values()) this.removeChild(owner);
+    this.noteViews.clear();
     const owner = this.rendering = this.addChild(new Component());
     this.prev.disabled = this.next.disabled = true;
     this.groups = undefined;
@@ -393,7 +396,7 @@ class Stage extends Component {
         cards(group, this.prefs);
         await loadScripture(group);
         if (this.rendering !== owner) return;
-        this.applyNotes(group, owner, defs, seenNotes);
+        await this.applyNotes(group, owner, defs, seenNotes);
       }
       const images = Array.from(el.querySelectorAll('img'), img => {
         img.loading = 'eager';
@@ -462,6 +465,74 @@ class Stage extends Component {
     area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
   }
 
+  private keyboardInset() {
+    const viewport = this.win.visualViewport;
+    if (!viewport || (viewport.scale ?? 1) > 1.01) return 0; // pinch zoom is not a keyboard
+    return Math.max(0, this.win.innerHeight - viewport.height);
+  }
+
+  private applyViewport() {
+    const viewport = this.win.visualViewport;
+    const zoomed = !!viewport && (viewport.scale ?? 1) > 1.01;
+    const height = viewport && !zoomed && viewport.height > 0 ? viewport.height : this.win.innerHeight;
+    const top = viewport && !zoomed ? viewport.offsetTop : 0;
+    const style = this.root.style;
+    style.setProperty('--sm-vv-height', `${height}px`);
+    style.setProperty('--sm-vv-top', `${top}px`);
+    const keyboard = this.keyboardInset() > 120;
+    this.root.classList.toggle('sm-keyboard', keyboard);
+    const active = this.doc.activeElement as HTMLElement | null;
+    if (keyboard && active?.matches('textarea.sm-note-input')) this.growNote(active as HTMLTextAreaElement);
+    if (active?.matches('textarea.sm-note-input')) this.revealNote(active as HTMLTextAreaElement);
+  }
+
+  private revealNote(area?: HTMLTextAreaElement) {
+    const active = area ?? this.doc.activeElement;
+    if (!active || !(active instanceof HTMLTextAreaElement) || !active.matches('textarea.sm-note-input')) return;
+    const content = this.content;
+    if (!content || !content.contains(active)) return;
+    const box = active.closest<HTMLElement>('.sm-note') ?? active;
+    const contentRect = content.getBoundingClientRect();
+    const boxRect = box.getBoundingClientRect();
+    const margin = 12;
+    const top = contentRect.top + margin;
+    const bottom = contentRect.bottom - margin;
+    if (boxRect.top < top) content.scrollTop -= top - boxRect.top;
+    else if (boxRect.bottom > bottom) content.scrollTop += Math.min(boxRect.bottom - bottom, boxRect.top - top);
+    this.updateScroll();
+  }
+
+  private async previewNote(id: string, box: HTMLElement, value: string) {
+    if (!box.isConnected) return;
+    const normalized = normalizeNoteValue(value);
+    if (box.dataset.smPreview === normalized && box.querySelector('.sm-note-view')) {
+      if (this.groups && this.pendingLayout && !this.editingNote) this.layout();
+      return;
+    }
+    const view = this.doc.createElement('div');
+    view.className = 'sm-note-view markdown-rendered';
+    view.setAttribute('aria-hidden', 'true');
+    const owner = this.addChild(new Component());
+    const previous = this.noteViews.get(id);
+    this.noteViews.set(id, owner);
+    if (previous) this.removeChild(previous);
+    try {
+      await MarkdownRenderer.render(this.app, normalized, view, this.file.path, owner);
+    } catch (error) {
+      console.error(error);
+      view.textContent = normalized;
+    }
+    if (!box.isConnected || this.noteViews.get(id) !== owner) return;
+    box.dataset.smPreview = normalized;
+    const old = box.querySelector('.sm-note-view');
+    if (old) old.replaceWith(view);
+    else box.append(view);
+    if (this.groups) {
+      this.pendingLayout = true;
+      if (!this.editingNote) this.layout();
+    }
+  }
+
   private setNoteStatus(id: string, text: string) {
     for (const box of this.content?.querySelectorAll<HTMLElement>('[data-sm-note]') ?? [])
       if (box.dataset.smNote === id) {
@@ -470,7 +541,7 @@ class Stage extends Component {
       }
   }
 
-  private applyNotes(group: HTMLElement, owner: Component,
+  private async applyNotes(group: HTMLElement, owner: Component,
       defs: Map<string, ReturnType<typeof noteDefs>[number]>, seen: Set<string>) {
     if (!this.prefs.notes) return;
     for (const callout of Array.from(group.querySelectorAll<HTMLElement>('.callout[data-callout]'))) {
@@ -510,19 +581,39 @@ class Stage extends Component {
       area.placeholder = '…';
       area.setAttribute('aria-label', label);
       box.append(head, area);
-      owner.registerDomEvent(area, 'focus', () => { this.editingNote = true; });
+      owner.registerDomEvent(box, 'click', e => {
+        if (box.classList.contains('sm-editing') || (e.target as Element).closest('a')) return;
+        if (this.win.getSelection()?.toString()) return; // let the user select and copy rendered text
+        area.focus({ preventScroll: true });
+        const end = area.value.length;
+        area.setSelectionRange(end, end);
+      });
+      owner.registerDomEvent(area, 'focus', () => {
+        this.editingNote = true;
+        box.classList.add('sm-editing');
+        this.growNote(area);
+        this.applyViewport();
+        this.win.requestAnimationFrame(() => {
+          if (this.doc.activeElement === area) this.revealNote(area);
+        });
+      });
       owner.registerDomEvent(area, 'blur', () => {
         this.editingNote = false;
+        box.classList.remove('sm-editing');
+        area.style.height = '';
         if (!this.noteConflicts.has(id) &&
             normalizeNoteValue(area.value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
-        if (this.pendingLayout) { this.pendingLayout = false; this.layout(); }
+        void this.previewNote(id, box, this.noteValues.get(id) ?? area.value);
       });
       owner.registerDomEvent(area, 'input', () => {
         this.noteValues.set(id, area.value);
         this.growNote(area);
+        this.pendingLayout = true;
         if (!this.noteConflicts.has(id)) this.scheduleNote(id);
+        if (this.doc.activeElement === area) this.revealNote(area);
       });
       callout.replaceWith(box);
+      await this.previewNote(id, box, area.value);
     }
   }
 
@@ -595,11 +686,12 @@ class Stage extends Component {
   }
 
   private layout() {
+    this.applyViewport();
     if (this.closeReader) {
       this.pendingLayout = true;
       return;
     }
-    if (this.editingNote) {
+    if (this.editingNote || this.keyboardInset() > 120) {
       this.pendingLayout = true;
       return;
     }
@@ -618,7 +710,10 @@ class Stage extends Component {
     this.progress.hidden = !this.prefs.progress;
     this.applyClock();
     this.preview.hidden = !this.prefs.preview && !(this.prefs.biblePreview && el.querySelector('.sm-reading'));
-    for (const area of el.querySelectorAll<HTMLTextAreaElement>('textarea.sm-note-input')) this.growNote(area);
+    for (const area of el.querySelectorAll<HTMLTextAreaElement>('textarea.sm-note-input')) {
+      if (area.closest('.sm-note.sm-editing')) this.growNote(area);
+      else area.style.height = '';
+    }
     this.pages = paginate(measure(this.groups, this.prefs.smart), this.mode, el.clientHeight);
     const all = this.pages.flat();
     const anchor = (old && all.find(b => b.el === old.el)) ?? all.find(b => b.key === key);
@@ -732,12 +827,22 @@ class Stage extends Component {
       this.win.clearTimeout(this.resizeId);
       this.resizeId = this.win.setTimeout(() => this.layout(), 200);
     };
-    this.registerDomEvent(this.win, 'resize', reflow);
+    const resize = () => {
+      this.applyViewport();
+      reflow();
+    };
+    this.registerDomEvent(this.win, 'resize', resize);
     const viewport = this.win.visualViewport;
     if (viewport) {
-      viewport.addEventListener('resize', reflow);
-      this.register(() => viewport.removeEventListener('resize', reflow));
+      const pan = () => this.applyViewport();
+      viewport.addEventListener('resize', resize);
+      viewport.addEventListener('scroll', pan);
+      this.register(() => {
+        viewport.removeEventListener('resize', resize);
+        viewport.removeEventListener('scroll', pan);
+      });
     }
+    this.applyViewport();
     this.registerDomEvent(this.frame, 'load', reflow, true);
     // Obsidian and Scripture cards may fill embeds after MarkdownRenderer resolves.
     const embeds = new MutationObserver(records => {

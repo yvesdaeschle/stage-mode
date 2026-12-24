@@ -9,7 +9,7 @@ export const switches = {
   autoBible: ['Bibelstellen automatisch erkennen', 'Deutsche Buchnamen mit Kapitel und Vers markieren, „Lies …“ besonders betonen.'],
   cues: ['Regiehinweise', 'Einträge wie [Pause], [Bild 1] und [Warten] hervorheben.'],
   notes: ['Notizboxen', 'Eingaben in [!notiz-id]-Kästen erlauben und in der Notiz speichern.'],
-  smart: ['Zusammenhängende Karten', 'Kurze Listen und Regiehinweise beim Blättern zusammenhalten.'],
+  smart: ['Zusammenhängende Karten', 'Kurze Listen und Regiehinweise beim Blättern zusammenhalten. Notizboxen bleiben, wo Platz ist.'],
   preview: ['Nächste Zeile', 'Am unteren Rand den Anfang der nächsten Seite zeigen.'],
   pauseSync: ['Sync Engine pausieren', 'Nur bei Leerlauf für die Dauer des Vortrags entladen und anschließend neu laden. Laufende Abgleiche bleiben aktiv.'],
   progress: ['Fortschrittsbalken', 'Zeigt den Seitenfortschritt am unteren Rand.'],

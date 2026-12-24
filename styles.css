@@ -26,8 +26,11 @@
   --sm-right: env(safe-area-inset-right, 0px);
   position: fixed;
   inset: 0;
+  top: var(--sm-vv-top, 0px);
+  bottom: auto;
   height: 100vh;
   height: 100dvh;
+  height: var(--sm-vv-height, 100dvh);
   z-index: calc(var(--layer-modal, 50) - 1);
   box-sizing: border-box;
   padding: var(--sm-top) var(--sm-right) var(--sm-bottom) var(--sm-left);
@@ -472,6 +475,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   white-space: nowrap;
 }
 .stage-mode-overlay .stage-mode-content .sm-note {
+  position: relative;
   border: 1px solid color-mix(in srgb, var(--sm-muted) 45%, transparent);
   border-radius: 12px;
   background: var(--sm-surface);
@@ -479,7 +483,13 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   padding: .65em .85em;
   margin: .25em 0;
   break-inside: avoid;
+  cursor: text;
 }
+.stage-mode-overlay.sm-keyboard {
+  --sm-bottom: 0px;
+}
+.stage-mode-overlay.sm-keyboard .sm-frame { --sm-footer: 24px; }
+.stage-mode-overlay.sm-keyboard .sm-preview { display: none; }
 .stage-mode-overlay .stage-mode-content .sm-note:focus-within {
   outline: 2px solid color-mix(in srgb, var(--sm-blue) 55%, transparent);
   outline-offset: 1px;
@@ -521,6 +531,43 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   scrollbar-width: thin;
   touch-action: pan-y;
 }
+.stage-mode-overlay .sm-note-view {
+  min-height: calc(3em * var(--sm-leading, 1.6));
+  max-height: calc(var(--sm-vv-height, 100dvh) * .45);
+  margin-top: .35em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.stage-mode-overlay .sm-note-view:empty::before { content: '…'; color: var(--sm-muted); }
+.stage-mode-overlay .sm-note-view > :first-child { margin-top: 0; }
+.stage-mode-overlay .sm-note-view > :last-child { margin-bottom: 0; }
+.stage-mode-overlay .sm-note-view :is(p,ul,ol,blockquote,pre,table) {
+  margin-block: .35em;
+  margin-inline: 0;
+}
+.stage-mode-overlay .sm-note-view :is(ul,ol) { padding-inline-start: 1.4em; }
+.stage-mode-overlay .sm-note-view :is(ul,ol) li { margin-block: .12em; }
+.stage-mode-overlay .sm-note-view :is(h1,h2,h3,h4,h5,h6) {
+  font-size: 1.1em;
+  line-height: 1.3;
+  margin-block: .45em .2em;
+}
+.stage-mode-overlay .sm-note:not(.sm-editing) .sm-note-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+  color: transparent;
+  caret-color: transparent;
+}
+.stage-mode-overlay .sm-note.sm-editing .sm-note-view { display: none; }
 .stage-mode-overlay.sm-highlight .stage-mode-content .sm-section strong {
   background: var(--sm-marker);
   color: inherit;

@@ -58,11 +58,16 @@ assert.deepEqual(paginate([h2,tall], 'auto', 100), [[h2,tall]]);
 const explicit = {...h2,start:true};
 assert.deepEqual(paginate([h1,explicit,tall], 'hybrid', 100), [[h1],[explicit,tall]]);
 const hidden = {getClientRects: () => []};
-const visible = {getClientRects: () => [{}], matches: () => false, querySelector: () => null,
+const visible = {getClientRects: () => [{}], matches: () => false, querySelector: () => null, closest: () => null,
   getBoundingClientRect: () => ({top:120}), offsetHeight:20, textContent:'Text'};
 const measured = measure([[hidden,visible],[hidden,{...visible}]]);
 assert.deepEqual(measured.map(b => b.start), [true,true]);
 assert.notEqual(measured[0].key, measured[1].key);
+const noteEl = {...visible, classList:{contains: name => name === 'sm-note'}};
+assert.equal(measure([[noteEl]], true)[0].keep, false);
+const cueEl = {...visible, querySelector: selector => selector === '.sm-cue,.sm-read' ? {textContent:'Text'} : null};
+assert.equal(measure([[cueEl]], true)[0].keep, true);
+assert.deepEqual(paginate([{top:0,height:60},{top:60,height:20},{top:80,height:30}], 'hybrid', 100).map(p=>p.length), [2,1]);
 const sample = [
   '---', 'duration: 5', '---',
   '> [!notiz-Antworten] Fragen',
