@@ -1,5 +1,5 @@
 # Stage Mode
 
 - Nach jedem abgeschlossenen Fix oder zusammengehörigen Fixpaket eine neue Patch-Version erstellen. Bei größeren Änderungen die passende Minor- oder Major-Version wählen.
-- Version in manifest.json, package.json und package-lock.json synchron halten. Den Paketnamen in README.md aktualisieren.
+- Version nur in `manifest.json` pflegen — mit `npm run bump -- patch` (oder `minor`, `major`, `x.y.z`). `package.json` und `package-lock.json` bleiben auf `0.0.0`; README und Workflows nennen keine feste Version. Ein Push auf `main` veröffentlicht neue Manifest-Versionen automatisch als GitHub-Release.
 - Vor dem Abschluss `npm run verify` ausführen. Das Paketieren entfernt ältere versionierte Stage-Mode-ZIPs direkt unter releases/. Vault-Sicherungen und andere Archive erhalten.

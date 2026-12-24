@@ -4,11 +4,8 @@ import { zipSync } from 'fflate';
 const files = {};
 for (const name of ['main.js','manifest.json','styles.css']) files['stage-mode/'+name] = await readFile(name);
 const { id, version } = JSON.parse(files['stage-mode/manifest.json']);
-const pkg = JSON.parse(await readFile('package.json', 'utf8'));
-const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
-if (id !== 'stage-mode' || version !== pkg.version || version !== lock.version ||
-    version !== lock.packages?.['']?.version || !/^\d+\.\d+\.\d+$/.test(version))
-  throw Error('Plugin ID or version does not match the package.');
+if (id !== 'stage-mode' || typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
+  throw Error('Invalid plugin ID or manifest version.');
 await mkdir('releases', {recursive:true});
 const target = 'releases/stage-mode-' + version + '.zip';
 const temp = target + '.' + process.pid + '.tmp';

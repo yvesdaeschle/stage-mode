@@ -227,7 +227,7 @@ Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.j
 
 ### Installation auf weiteren Geräten
 
-Fertige Pakete findest du unter [GitHub Releases](https://github.com/yvesdaeschle/stage-mode/releases/latest): Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main` (und für Tags `v<Version>` bzw. manuell), ob zur Version in `manifest.json` schon ein Release existiert. Bei einer neuen Version führt er `npm run verify` aus und lädt `stage-mode-<Version>.zip` sowie `main.js`, `manifest.json` und `styles.css` an das Release `<Version>` hoch. Mit `npm run package` erstellst du das Archiv `releases/stage-mode-1.7.0.zip` lokal. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke das Release-Archiv unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
+Fertige Pakete findest du unter [GitHub Releases](https://github.com/yvesdaeschle/stage-mode/releases/latest): Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main` (und für Tags `v<Version>` bzw. manuell), ob zur Version in `manifest.json` schon ein Release existiert. Bei einer neuen Version führt er `npm run verify` aus und lädt `stage-mode-<Version>.zip` sowie `main.js`, `manifest.json` und `styles.css` an das Release `<Version>` hoch. Mit `npm run package` erstellst du das Archiv `releases/stage-mode-<Version>.zip` lokal. Es enthält den vollständigen Plugin-Ordner. Nach erfolgreicher Erstellung werden ältere Stage-Mode-Pakete direkt unter `releases/` gelöscht. Vault-Sicherungen bleiben erhalten. Entpacke das Release-Archiv unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine bereits eingerichtete Synchronisierung übertragen, sofern diese auch Community-Plugins synchronisiert. Anschließend auf dem Zielgerät aktivieren oder neu laden. Vorhandene `data.json` mit den Einstellungen erhalten. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 
@@ -235,7 +235,8 @@ Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausf�
 
 | Befehl | Wirkung |
 | --- | --- |
-| `npm test` | Typprüfung und Seitentests |
+| `npm test` | Typprüfung, Seiten- und Versions-Tests |
+| `npm run bump -- patch` | Version in `manifest.json` erhöhen (`patch`, `minor`, `major` oder `x.y.z`) |
 | `npm run verify` | Alle Tests einschließlich Deployment und Browsern ausführen und erst danach das ZIP erstellen |
 | `npm run build` | Nur main.js erzeugen |
 | `npm run package` | Prüfen, bauen und portables ZIP unter releases erzeugen |

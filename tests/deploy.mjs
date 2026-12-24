@@ -86,12 +86,10 @@ elif test -f fail; then echo 'failed'; else echo 'Reloaded: stage-mode'; fi
   const keep = ['stage-mode-10.0.0.zip','archive.zip','stage-mode-1.0.0-backup.zip'];
   for (const name of [oldZip,...keep]) writeFileSync(release(name),'original');
   const backups = readdirSync(path('releases'),{recursive:true}).sort();
-  const lock = JSON.parse(readFileSync(path('package-lock.json'),'utf8'));
-  lock.packages[''].version='0.0.0';
-  writeFileSync(path('package-lock.json'),JSON.stringify(lock));
+  writeFileSync(path('manifest.json'),manifest.replace(/"version":\s*"[^"]+"/,'"version": "invalid"'));
   assert.notEqual(pack().status,0);
   assert.deepEqual(readdirSync(path('releases'),{recursive:true}).sort(),backups);
-  cpSync('package-lock.json',path('package-lock.json'));
+  writeFileSync(path('manifest.json'),manifest);
   const result = pack();
   assert.equal(result.status,0,result.stderr);
   const current = 'stage-mode-'+JSON.parse(manifest).version+'.zip';
