@@ -12,7 +12,7 @@ Die Screenshots zeigen Stage Mode in Obsidian mit der Beispielnotiz [`examples/s
 
 ### Gelb-Thema in schmaler Ansicht
 
-![Stage Mode im Gelb-Thema auf einem schmalen Bildschirm](assets/screenshots/stage-mode-yellow.png)
+<img src="assets/screenshots/stage-mode-yellow.png" width="300" alt="Stage Mode im Gelb-Thema auf einem schmalen Bildschirm">
 
 ## Einen Vortrag starten
 
