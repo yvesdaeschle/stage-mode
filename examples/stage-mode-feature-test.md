@@ -18,7 +18,7 @@ stage:
 - **Uhr lange drücken (~0,8 s):** Der Timer stoppt und setzt auf 2:00 zurück.
 - Starte ihn und lass ihn laufen: In den letzten 15 Sekunden wechselt die Uhr zur **Warnfarbe** (siehe `warning: 15` im Frontmatter dieser Notiz). Bei null wird sie rot und zählt die überzogene Zeit mit Minuszeichen weiter.
 - Ohne `duration` zählt die Uhr aufwärts; `duration: 0` zählt immer aufwärts. Gebrochene Werte wie `duration: 2.5` sind erlaubt (Minuten). Denselben Warnwert kannst du in den Plugin-Einstellungen unter **Warnung vor Ablauf** für alle Notizen einstellen (0 = aus; gilt ab dem nächsten Öffnen) — diese Notiz überschreibt ihn mit 15.
-- **Uhr umschalten:** Öffne **Aa → Optionen für diese Sitzung** und tippe mehrfach auf **Uhr: …**: Stoppuhr → Uhrzeit (zeigt die aktuelle Ortszeit im Format `HH:MM`, nicht antippbar) → Aus (Uhr ausgeblendet) → Stoppuhr. In der Bibel-Leseansicht bleibt die Uhr auch bei „Aus“ sichtbar. Derselbe Modus steht in den Plugin-Einstellungen unter **Zeit und Gliederung → Uhr** bzw. im Frontmatter als `stage: { clock: timer | time | off }`.
+- **Uhr umschalten:** Öffne **Aa → Optionen für diese Sitzung** und wähle unter **Uhr** direkt **Stoppuhr**, **Uhrzeit** (zeigt die aktuelle Ortszeit im Format `HH:MM`, nicht antippbar) oder **Aus** (Uhr ausgeblendet). Der aktive Modus ist hervorgehoben. In der Bibel-Leseansicht bleibt die Uhr auch bei „Aus“ sichtbar. Derselbe Modus steht in den Plugin-Einstellungen unter **Zeit und Gliederung → Uhr** bzw. im Frontmatter als `stage: { clock: timer | time | off }`.
 
 ## 2 · Navigation
 
@@ -112,7 +112,7 @@ Fehlerfall (optional — ersetze `99` durch eine fehlende Versnummer deiner Kapi
 > [!bibel]
 > ![[Psalm 77#99]]
 
-**Automatische Erkennung:** Schalte in den Sitzungsoptionen „Bibelstellen automatisch erkennen“ ein und lies dann diese Zeile: Lies Psalm 37:10, 11, den Bereich Psalm 38:1-2 und auch Jesaja 41:10. Alle Stellen sollten blau erscheinen, die „Lies …“-Stelle zusätzlich fett und unterstrichen. Diese hier im Code muss schlicht bleiben: `Psalm 1:1`. Schalte die Option wieder aus — die Hervorhebungen verschwinden.
+**Automatische Erkennung:** Schalte in den Sitzungsoptionen „Bibelstellen automatisch erkennen“ ein und lies dann diese Zeile: Lies Psalm 37:10, 11, den Bereich Psalm 38:1-2, die Kurzform Ps 37:29, den Kapitelwechsel Psalm 77:20-78:1, die Folge Jesaja 1:18; 38:17 und auch Jesaja 41:10. Alle Stellen sollten blau erscheinen, die „Lies …“-Stelle zusätzlich fett und unterstrichen. Schlicht bleiben müssen Uhrzeiten wie 14:30 Uhr, ungültige Stellen wie Psalm 999:1 und diese hier im Code: `Psalm 1:1`. Schalte die Option wieder aus — die Hervorhebungen verschwinden.
 
 ## 7 · Regiehinweise und Kernaussagen
 

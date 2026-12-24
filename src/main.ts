@@ -287,16 +287,23 @@ class Stage extends Component {
     this.lockButton = button(actions, 'Sperren', () => { this.panel(); this.lock(!this.locked); });
     const details = this.menu.createEl('details');
     details.createEl('summary', {text:'Optionen für diese Sitzung'});
-    const clockOrder: ClockMode[] = ['timer', 'time', 'off'];
     for (const key of keys) {
       if (['lock','awake','pauseSync'].includes(key)) continue;
       if (key === 'clock') {
-        const item = button(details, 'Uhr: ' + clockLabels[this.prefs.clock], () => {
-          const next = clockOrder[(clockOrder.indexOf(this.prefs.clock) + 1) % clockOrder.length];
-          this.prefs.clock = next;
-          item.textContent = 'Uhr: ' + clockLabels[next];
-          this.applyClock();
+        details.createDiv({cls:'sm-label', text:switches.clock[0]});
+        const group = details.createDiv('sm-row sm-clock-modes');
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', switches.clock[0]);
+        const sync = () => modes.forEach(([mode, item]) => item.setAttribute('aria-pressed', String(this.prefs.clock === mode)));
+        const modes = (['timer', 'time', 'off'] as ClockMode[]).map(mode => {
+          const item = button(group, clockLabels[mode], () => {
+            this.prefs.clock = mode;
+            sync();
+            this.applyClock();
+          });
+          return [mode, item] as const;
         });
+        sync();
         continue;
       }
       const item = button(details, switches[key][0], () => {

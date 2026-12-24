@@ -1,13 +1,29 @@
 import { reference } from './scripture';
+import { findPassages } from './bibleRef';
 import { setIcon } from 'obsidian';
 import type { Options } from './options';
 
 const cue = /\[\s*(Pause|Bild(?:\s+(?:\d+|links|rechts))?|Danke für das Bild|Interview|Loben|Umblättern|Video|Frage|Warten|Betonen|Blickkontakt)\s*\]/gi;
 
-const books = 'Mose|Josua|Richter|Ruth|Samuel|Könige|Chronika|Esra|Nehemia|Esther|Hiob|Psalm(?:en)?|Sprüche|Prediger|Hohes Lied|Jesaja|Jeremia|Klagelieder|Hesekiel|Daniel|Hosea|Joel|Amos|Obadja|Jona|Micha|Nahum|Habakuk|Zephanja|Haggai|Sacharja|Maleachi|Matthäus|Markus|Lukas|Johannes|Apostelgeschichte|Römer|Korinther|Galater|Epheser|Philipper|Kolosser|Thessalonicher|Timotheus|Titus|Philemon|Hebräer|Jakobus|Petrus|Judas|Offenbarung';
-const bible = new RegExp(String.raw`\b(?:Lies\s+)?(?:[45]\.\s*Mose|(?:[123]\.\s*)?(?:${books}))\s+\d+:\d+(?:\s*[-–,]\s*\d+)*`, 'gi');
+interface Hit { index: number; length: number; cls: string; label?: string }
 
-function decorate(node: HTMLElement, pattern: RegExp) {
+function cueHits(text: string): Hit[] {
+  return [...text.matchAll(cue)].map(m => ({ index: m.index!, length: m[0].length, cls: 'sm-cue', label: m[1] }));
+}
+
+const lies = /\bLies[ \t\u00a0\u2009\u202f]+$/i;
+
+// „Lies “ right before a passage belongs to it and is emphasised with it.
+function bibleHits(text: string): Hit[] {
+  return findPassages(text).map(({ index, text: found }) => {
+    const prefix = lies.exec(text.slice(Math.max(0, index - 12), index));
+    return prefix
+      ? { index: index - prefix[0].length, length: prefix[0].length + found.length, cls: 'sm-read' }
+      : { index, length: found.length, cls: 'sm-verse' };
+  });
+}
+
+function decorate(node: HTMLElement, find: (text: string) => Hit[]) {
   const doc = node.ownerDocument;
   const walker = doc.createTreeWalker(node, 4);
   const texts: Text[] = [];
@@ -18,13 +34,13 @@ function decorate(node: HTMLElement, pattern: RegExp) {
   for (const text of texts) {
     let pos = 0;
     const frag = doc.createDocumentFragment();
-    for (const match of text.data.matchAll(pattern)) {
-      frag.append(text.data.slice(pos, match.index));
+    for (const hit of find(text.data)) {
+      frag.append(text.data.slice(pos, hit.index));
       const tag = doc.createElement('span');
-      tag.className = pattern === cue ? 'sm-cue' : /^lies/i.test(match[0]) ? 'sm-read' : 'sm-verse';
-      tag.textContent = match[1] ?? match[0];
+      tag.className = hit.cls;
+      tag.textContent = hit.label ?? text.data.slice(hit.index, hit.index + hit.length);
       frag.append(tag);
-      pos = match.index! + match[0].length;
+      pos = hit.index + hit.length;
     }
     if (pos) {
       frag.append(text.data.slice(pos));
@@ -47,8 +63,8 @@ export function setBibleZoom(container: HTMLElement, enabled: boolean) {
 }
 
 export function cards(group: HTMLElement, prefs: Options) {
-  if (prefs.cues) decorate(group, cue);
-  if (prefs.autoBible) decorate(group, bible);
+  if (prefs.cues) decorate(group, cueHits);
+  if (prefs.autoBible) decorate(group, bibleHits);
   group.querySelectorAll<HTMLElement>('.callout:is([data-callout="bibel"],[data-callout="lesen"])').forEach(el => {
     const title = el.querySelector<HTMLElement>(':scope > .callout-title');
     if (!title) return;

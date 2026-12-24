@@ -1,26 +1,25 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
+import { findBook } from './bibleRef';
 
-const aliases = new Map(Object.entries({
-  genesis:'1. Mose', ps:'Psalm', jes:'Jesaja', off:'Offenbarung', mt:'Matthäus',
-  joh:'Johannes', mk:'Markus', lk:'Lukas', röm:'Römer', spr:'Sprüche'
-}));
 const singleChapter = /^(?:Obadja|Philemon|[23]\.\s*Johannes|Judas)$/i;
 
 function parse(target: string) {
   const match = /^(.*\/)?([^/#:]+?)(?:\s+(\d{1,3}))?(?:\.md)?[#:](.+)$/.exec(target.split('|')[0].trim());
   if (!match) return;
   const [, folder = '', name, number, raw] = match;
-  const book = aliases.get(name.toLowerCase()) ?? name.replace(/^([1-5])\.?\s*Mo$/i, '$1. Mose');
-  const single = singleChapter.test(book);
+  // Known books and abbreviations resolve to their full name; anything else is a plain note name.
+  const known = findBook(name);
+  const book = known?.name ?? name;
+  const single = known ? known.chapters === 1 : singleChapter.test(book);
   const chapter = Number(number ?? (single ? 1 : 0));
-  if (!chapter || chapter > 150 || (single && chapter !== 1)) return;
+  if (!chapter || chapter > (known?.chapters ?? 150) || (single && chapter !== 1)) return;
   const spec = raw.trim().replace(/[–—‑]/g,'-').replace(/\s*([,:-])\s*/g,'$1');
   const ranges = [];
   for (const part of spec.split(',')) {
     const m = /^(\d{1,3})(?:-(?:(\d{1,3}):)?(\d{1,3}))?$/.exec(part);
     if (!m) return;
     const start = Number(m[1]), end = Number(m[3] ?? m[1]), last = Number(m[2] ?? chapter);
-    if (!start || !end || start > 176 || end > 176 || last < chapter || last > 150 ||
+    if (!start || !end || start > 176 || end > 176 || last < chapter || last > (known?.chapters ?? 150) ||
         (last === chapter && end < start) || (last !== chapter && (single || spec.includes(',')))) return;
     ranges.push({start,end,last});
   }

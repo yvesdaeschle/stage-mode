@@ -47,7 +47,7 @@ function setup() {
       <h2>Einleitung (2 Min.)</h2><p>Ein Gedanke zum Einstieg.</p>
       <ul><li><strong>Das Ziel</strong> des Vortrags</li></ul>
       <div class="callout" data-callout="bibel"><div class="callout-title"><span class="callout-icon"></span>Lies Jesaja 41:10</div><div class="callout-content"><p>Welche Zusage fällt auf?</p><span class="internal-embed"></span></div></div>
-      <p>[Pause]</p><p>Lies 5. Mose 6:5</p><p>Lies Psalm 37:10, 11</p><p><a href="#link">Link</a></p>
+      <p>[Pause]</p><p>Lies 5. Mose 6:5</p><p>Lies Psalm 37:10, 11</p><p>Ps 37:10 und Psalm 77:20-78:1 um 14:30 Uhr</p><p><a href="#link">Link</a></p>
       <h2>Ein zweiter sehr langer Hauptgedanke (3 Min.)</h2><p>Schluss</p>`}}});
   window.module={exports:{}};
 }
@@ -191,6 +191,7 @@ for(const engine of [webkit,chromium]) {
     await page.getByText('Bibelstellen automatisch erkennen',{exact:true}).tap(); await check();
     assert.equal(await page.locator('.sm-read').count(),2);
     assert.equal(await page.locator('.sm-read').first().textContent(),'Lies 5. Mose 6:5');
+    assert.deepEqual(await page.locator('.stage-mode-content .sm-verse').allTextContents(),['Ps 37:10','Psalm 77:20-78:1']);
     await label('Sperren');
     await click('.stage-mode-content a');
     assert.equal(await page.evaluate(()=>location.hash),'');
@@ -523,16 +524,22 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),false);
     await page.evaluate(()=>plugin.stage.panel(plugin.stage.menu));
     await page.locator('.sm-menu summary').evaluate(b=>b.click());
-    await page.getByText('Uhr: Uhrzeit',{exact:true}).evaluate(b=>b.click());
+    const clockModes = page.locator('.sm-clock-modes button');
+    assert.deepEqual(await clockModes.allTextContents(),['Stoppuhr','Uhrzeit','Aus']);
+    assert.deepEqual(await clockModes.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-pressed'))),['false','true','false']);
+    assert.ok((await clockModes.evaluateAll(bs=>bs.map(b=>getComputedStyle(b,'::after').content))).every(v=>v==='none'),
+      'Uhr-Modi dürfen nicht das Aus/An-Kürzel der Schalter anzeigen');
+    await page.locator('.sm-clock-modes button',{hasText:/^Aus$/}).evaluate(b=>b.click());
     assert.equal(await page.locator('.sm-clock').isVisible(),false);
-    await page.getByText('Uhr: Aus',{exact:true}).evaluate(b=>b.click());
+    assert.deepEqual(await clockModes.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-pressed'))),['false','false','true']);
+    await page.locator('.sm-clock-modes button',{hasText:/^Stoppuhr$/}).evaluate(b=>b.click());
     assert.equal(await page.locator('.sm-clock').isVisible(),true);
     assert.equal(await page.locator('.sm-clock').textContent(),'00:00');
     await page.evaluate(()=>plugin.stage.panel());
     await page.locator('.sm-clock').tap();
     assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
     await page.evaluate(()=>plugin.stage.panel(plugin.stage.menu));
-    await page.getByText('Uhr: Stoppuhr',{exact:true}).evaluate(b=>b.click());
+    await page.locator('.sm-clock-modes button',{hasText:/^Uhrzeit$/}).evaluate(b=>b.click());
     assert.ok(await page.locator('.sm-clock .lucide-clock').count()===1);
     assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
     const afterTime = await page.evaluate(()=>{
