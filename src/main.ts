@@ -142,6 +142,11 @@ class Stage extends Component {
   private noteViews = new Map<string, Component>();
   private noteConflicts = new Set<string>();
   private editingNote = false;
+  private notePopup?: HTMLElement;
+  private notePopupInput?: HTMLTextAreaElement;
+  private notePopupStatus?: HTMLElement;
+  private notePopupId?: string;
+  private notePopupBox?: HTMLElement;
   private rendering?: Component;
   private groups?: HTMLElement[][];
   private pages: Block[][] = [];
@@ -375,8 +380,7 @@ class Stage extends Component {
   private async render() {
     // Capture before the old DOM is detached, including across rapid view changes.
     if (this.groups) this.resume = this.snapshot(this.watch.read());
-    this.editingNote = false;
-    this.endNoteSheet();
+    this.closeNoteEditor();
     if (this.rendering) this.removeChild(this.rendering);
     for (const owner of this.noteViews.values()) this.removeChild(owner);
     this.noteViews.clear();
@@ -472,33 +476,94 @@ class Stage extends Component {
   }
 
   private growNote(area: HTMLTextAreaElement) {
-    // While editing, the box is pinned near the top of the screen and must stay
-    // within the roughly 38% of the screen that remains visible above the keyboard.
-    const sheet = this.root.classList.contains('sm-note-editing') ?
-      Math.round(this.win.innerHeight * .38) - 92 : Infinity;
-    const max = Math.max(72, Math.round(Math.min((this.content?.clientHeight ?? 0) * .45, sheet)));
+    // The popup must stay in the part of the screen that a keyboard cannot cover.
+    const ceiling = this.win.innerHeight * (this.usesNoteSheet() ? .38 : .55);
+    const max = Math.max(72, Math.round(ceiling - 124));
     area.style.height = 'auto';
     area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
   }
 
   private viewportBaseline = 0;
   private keyboardHeight = 0;
-  private noteSpacer?: HTMLElement;
 
-  private beginNoteSheet(box: HTMLElement) {
-    this.endNoteSheet();
-    const spacer = this.doc.createElement('div');
-    spacer.className = 'sm-note-spacer';
-    spacer.style.height = box.offsetHeight + 'px';
-    box.before(spacer);
-    this.noteSpacer = spacer;
-    this.root.classList.add('sm-note-editing');
+  private openNoteEditor(id: string, box: HTMLElement) {
+    if (this.editingNote || !this.prefs.notes) return;
+    this.closeNoteEditor();
+    const label = this.noteLabels.get(id) ?? id;
+    const layer = this.root.createDiv('sm-note-layer');
+    const backdrop = layer.createDiv('sm-note-backdrop');
+    const popup = layer.createDiv('sm-note-popup');
+    popup.setAttribute('role', 'dialog');
+    popup.setAttribute('aria-modal', 'true');
+    popup.setAttribute('aria-label', label);
+    const head = popup.createDiv('sm-note-head');
+    const icon = this.doc.createElement('span');
+    icon.className = 'sm-note-icon';
+    setIcon(icon, 'pencil');
+    const title = this.doc.createElement('span');
+    title.className = 'sm-note-title';
+    title.textContent = label;
+    const status = this.doc.createElement('span');
+    status.className = 'sm-note-status';
+    status.textContent = box.querySelector('.sm-note-status')?.textContent ?? '';
+    head.append(icon, title, status);
+    const input = this.doc.createElement('textarea');
+    input.className = 'sm-note-input';
+    input.rows = 3;
+    input.value = this.noteValues.get(id) ?? '';
+    input.placeholder = '…';
+    input.setAttribute('aria-label', label);
+    popup.append(input);
+    const actions = popup.createDiv('sm-note-actions');
+    button(actions, 'Fertig', () => this.closeNoteEditor()).classList.add('sm-note-done');
+
+    this.notePopup = layer;
+    this.notePopupInput = input;
+    this.notePopupStatus = status;
+    this.notePopupId = id;
+    this.notePopupBox = box;
+    this.editingNote = true;
+    this.root.classList.add('sm-editing-note');
+    this.prev.disabled = this.next.disabled = true;
+    box.classList.add('sm-note-open');
+
+    input.addEventListener('input', () => {
+      this.noteValues.set(id, input.value);
+      this.growNote(input);
+      this.pendingLayout = true;
+      if (!this.noteConflicts.has(id)) this.scheduleNote(id);
+    });
+    backdrop.addEventListener('click', e => {
+      e.preventDefault();
+      this.closeNoteEditor();
+    });
+    this.growNote(input);
+    input.focus({ preventScroll: true });
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
   }
 
-  private endNoteSheet() {
-    this.noteSpacer?.remove();
-    this.noteSpacer = undefined;
-    this.root.classList.remove('sm-note-editing');
+  private closeNoteEditor() {
+    const layer = this.notePopup;
+    if (!layer) return;
+    const id = this.notePopupId!;
+    const box = this.notePopupBox;
+    const input = this.notePopupInput;
+    const value = input?.value ?? this.noteValues.get(id) ?? '';
+    layer.remove();
+    this.notePopup = this.notePopupStatus = this.notePopupBox = undefined;
+    this.notePopupInput = undefined;
+    this.notePopupId = undefined;
+    this.editingNote = false;
+    this.root.classList.remove('sm-editing-note');
+    box?.classList.remove('sm-note-open');
+    this.updateScroll();
+    const pending = this.noteTimers.get(id);
+    if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
+    this.noteValues.set(id, value);
+    if (!this.noteConflicts.has(id) &&
+        normalizeNoteValue(value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
+    if (box) void this.previewNote(id, box, value);
   }
 
   private viewportInset() {
@@ -546,32 +611,6 @@ class Stage extends Component {
     if (keyboard !== this.root.classList.contains('sm-keyboard')) this.root.classList.toggle('sm-keyboard', keyboard);
     const active = this.doc.activeElement as HTMLElement | null;
     if (keyboard && active?.matches('textarea.sm-note-input')) this.growNote(active as HTMLTextAreaElement);
-    if (active?.matches('textarea.sm-note-input')) this.revealNote(active as HTMLTextAreaElement);
-  }
-
-  private revealNote(area?: HTMLTextAreaElement) {
-    const active = area ?? this.doc.activeElement;
-    if (!active || !(active instanceof HTMLTextAreaElement) || !active.matches('textarea.sm-note-input')) return;
-    const content = this.content;
-    if (!content || !content.contains(active)) return;
-    const box = active.closest<HTMLElement>('.sm-note') ?? active;
-    // The editing card is pinned near the top of the screen; scrolling the page
-    // behind it would only shift the text under the card.
-    if (this.root.classList.contains('sm-note-editing')) return;
-    const contentRect = content.getBoundingClientRect();
-    const boxRect = box.getBoundingClientRect();
-    const margin = 12;
-    const top = contentRect.top + margin;
-    // The keyboard covers everything below the visual viewport, even when the overlay
-    // extends behind it (e.g. while iOS is zoomed in on focus).
-    const viewport = this.win.visualViewport;
-    const bottom = Math.min(contentRect.bottom, viewport ? viewport.height : Infinity) - margin;
-    if (boxRect.height > bottom - top && active.selectionStart >= active.value.length) {
-      if (boxRect.bottom > bottom) content.scrollTop += boxRect.bottom - bottom; // keep the last line visible
-    }
-    else if (boxRect.top < top) content.scrollTop -= top - boxRect.top;
-    else if (boxRect.bottom > bottom) content.scrollTop += Math.min(boxRect.bottom - bottom, boxRect.top - top);
-    this.updateScroll();
   }
 
   private async previewNote(id: string, box: HTMLElement, value: string) {
@@ -611,6 +650,7 @@ class Stage extends Component {
         const status = box.querySelector('.sm-note-status');
         if (status) status.textContent = text;
       }
+    if (this.notePopupId === id && this.notePopupStatus) this.notePopupStatus.textContent = text;
   }
 
   private async applyNotes(group: HTMLElement, owner: Component,
@@ -646,48 +686,14 @@ class Stage extends Component {
       if (this.noteConflicts.has(id)) status.textContent = 'Nicht gespeichert – außerhalb geändert';
       else if (normalizeNoteValue(this.noteValues.get(id) ?? '') !== this.noteSaved.get(id)) status.textContent = '…';
       head.append(icon, title, status);
-      const area = this.doc.createElement('textarea');
-      area.className = 'sm-note-input';
-      area.rows = 3;
-      area.value = this.noteValues.get(id) ?? '';
-      area.placeholder = '…';
-      area.setAttribute('aria-label', label);
-      box.append(head, area);
+      box.append(head);
       owner.registerDomEvent(box, 'click', e => {
-        if (box.classList.contains('sm-editing') || (e.target as Element).closest('a')) return;
+        if ((e.target as Element).closest('a')) return;
         if (this.win.getSelection()?.toString()) return; // let the user select and copy rendered text
-        area.focus({ preventScroll: true });
-        const end = area.value.length;
-        area.setSelectionRange(end, end);
-      });
-      owner.registerDomEvent(area, 'focus', () => {
-        this.editingNote = true;
-        box.classList.add('sm-editing');
-        if (this.usesNoteSheet()) this.beginNoteSheet(box);
-        this.growNote(area);
-        this.applyViewport();
-        this.win.requestAnimationFrame(() => {
-          if (this.doc.activeElement === area) this.revealNote(area);
-        });
-      });
-      owner.registerDomEvent(area, 'blur', () => {
-        this.editingNote = false;
-        box.classList.remove('sm-editing');
-        this.endNoteSheet();
-        area.style.height = '';
-        if (!this.noteConflicts.has(id) &&
-            normalizeNoteValue(area.value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
-        void this.previewNote(id, box, this.noteValues.get(id) ?? area.value);
-      });
-      owner.registerDomEvent(area, 'input', () => {
-        this.noteValues.set(id, area.value);
-        this.growNote(area);
-        this.pendingLayout = true;
-        if (!this.noteConflicts.has(id)) this.scheduleNote(id);
-        if (this.doc.activeElement === area) this.revealNote(area);
+        this.openNoteEditor(id, box);
       });
       callout.replaceWith(box);
-      await this.previewNote(id, box, area.value);
+      await this.previewNote(id, box, this.noteValues.get(id) ?? '');
     }
   }
 
@@ -785,10 +791,7 @@ class Stage extends Component {
     this.applyClock();
     this.preview.hidden = !this.prefs.preview && !(this.prefs.biblePreview && el.querySelector('.sm-reading'));
     this.root.classList.toggle('sm-has-preview', !this.preview.hidden);
-    for (const area of el.querySelectorAll<HTMLTextAreaElement>('textarea.sm-note-input')) {
-      if (area.closest('.sm-note.sm-editing')) this.growNote(area);
-      else area.style.height = '';
-    }
+    if (this.notePopupInput) this.growNote(this.notePopupInput);
     this.pages = paginate(measure(this.groups, this.prefs.smart), this.mode, el.clientHeight);
     const all = this.pages.flat();
     const anchor = (old && all.find(b => b.el === old.el)) ?? all.find(b => b.key === key);
@@ -831,7 +834,7 @@ class Stage extends Component {
   }
 
   private go(i: number, scroll = 0) {
-    if (!this.groups || !this.pages[i] || !this.content) return;
+    if (this.editingNote || !this.groups || !this.pages[i] || !this.content) return;
     for (const b of this.pages[this.index] ?? []) b.el.classList.add('sm-off');
     this.index = i;
     for (const b of this.pages[i]) b.el.classList.remove('sm-off');
@@ -855,11 +858,12 @@ class Stage extends Component {
     if (!el) return;
     const more = el.scrollHeight - el.clientHeight - el.scrollTop > 0.5;
     this.frame.classList.toggle('sm-more', more);
-    this.prev.disabled = !this.index && el.scrollTop <= 0.5;
-    this.next.disabled = this.index === this.pages.length - 1 && !more;
+    this.prev.disabled = this.editingNote || (!this.index && el.scrollTop <= 0.5);
+    this.next.disabled = this.editingNote || (this.index === this.pages.length - 1 && !more);
   }
 
   private step(direction: number) {
+    if (this.editingNote) return;
     if (this.closeReader) {
       this.closeReader();
       this.go(this.index + direction);
@@ -955,10 +959,8 @@ class Stage extends Component {
     scope.register(null, null, e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.view && e.view !== this.win)) return;
       const focused = this.doc.activeElement as HTMLElement | null;
-      if (focused?.matches('textarea')) {
-        if (e.key === 'Escape') { focused.blur(); return false; }
-        return;
-      }
+      if (this.editingNote && e.key === 'Escape') { this.closeNoteEditor(); return false; }
+      if (focused?.matches('textarea')) return;
       if (this.closeReader && ['Home','End'].includes(e.key)) this.closeReader();
       if (e.key === 'Enter' && this.closeReader && !this.doc.activeElement?.closest('a,button')) {
         this.closeReader();
@@ -1036,7 +1038,9 @@ class Stage extends Component {
       preventTouchEnd = false;
       const target = e.target as Element;
       const surface = target.closest('img,.image-embed,.callout');
-      start = e.isPrimary && e.button === 0 && !target.closest(controls) &&
+      // A gesture that starts while a note is being edited must not turn the page,
+      // even if the tap itself blurs the textarea before the pointer is released.
+      start = !this.editingNote && e.isPrimary && e.button === 0 && !target.closest(controls) &&
         (surface || !target.closest(interactive)) ? e : undefined;
     }, true);
     const fragmentTarget = (anchor: HTMLAnchorElement): HTMLElement | undefined => {

@@ -427,14 +427,22 @@ for(const engine of [webkit,chromium]) {
       openStage();
     });
     await check();
-    assert.equal(await page.locator('textarea.sm-note-input').count(),1);
-    assert.equal(await page.locator('textarea.sm-note-input').inputValue(),'Bisher');
+    assert.equal(await page.locator('.sm-note-popup').count(),0);
+    assert.equal(await page.locator('textarea.sm-note-input').count(),0);
     assert.equal(await page.locator('.sm-note-view p').textContent(),'Bisher');
     assert.equal(await page.locator('.callout[data-callout="notiz-antworten"]').count(),1);
     assert.equal(await page.locator('.callout[data-callout="notiz"]').count(),1);
     const noteBox=page.locator('.sm-note');
-    const beforeHeight=(await noteBox.boundingBox()).height;
-    const inputStyle=await page.locator('textarea.sm-note-input').evaluate(el=>{
+    const beforeBox=await noteBox.boundingBox();
+    const beforeHeight=beforeBox.height;
+    await noteBox.click();
+    const popup=page.locator('.sm-note-popup');
+    const input=page.locator('.sm-note-popup textarea');
+    assert.equal(await input.inputValue(),'Bisher');
+    const openBox=await noteBox.boundingBox();
+    assert.ok(Math.abs(openBox.y-beforeBox.y)<1 && Math.abs(openBox.height-beforeHeight)<1);
+    const popupHeight=(await popup.boundingBox()).height;
+    const inputStyle=await input.evaluate(el=>{
       const style=getComputedStyle(el);
       return {
         appearance:style.getPropertyValue('appearance'),
@@ -445,12 +453,14 @@ for(const engine of [webkit,chromium]) {
     assert.equal(inputStyle.appearance,'none');
     assert.equal(inputStyle.webkitAppearance,'none');
     assert.equal(inputStyle.borderRadius,'0px');
-    await page.locator('textarea.sm-note-input').fill(Array.from({length:12},(_,i)=>'Zeile '+(i+1)).join('\n'));
-    assert.ok((await noteBox.boundingBox()).height>beforeHeight+20);
+    await input.fill(Array.from({length:12},(_,i)=>'Zeile '+(i+1)).join('\n'));
+    assert.ok((await popup.boundingBox()).height>popupHeight+20);
+    assert.ok(Math.abs((await noteBox.boundingBox()).height-beforeHeight)<1);
     await page.waitForFunction(()=>window.noteSource.includes('> Zeile 12'),undefined,{timeout:4000});
-    await page.locator('textarea.sm-note-input').fill('Antwort\n\n> Zitat');
-    assert.ok(await page.locator('textarea.sm-note-input').evaluate(el=>el.scrollHeight<=el.clientHeight));
-    await page.locator('textarea.sm-note-input').blur();
+    await input.fill('Antwort\n\n> Zitat');
+    assert.ok(await input.evaluate(el=>el.scrollHeight<=el.clientHeight));
+    await popup.locator('.sm-note-done').click();
+    assert.equal(await popup.count(),0);
     await page.waitForFunction(()=>document.querySelector('.sm-note-view blockquote')?.textContent==='Zitat');
     await page.waitForFunction(()=>window.noteSource.includes('> > Zitat'),undefined,{timeout:4000});
     assert.equal(await page.evaluate(()=>window.noteSource),[
@@ -462,38 +472,43 @@ for(const engine of [webkit,chromium]) {
     ].join('\n'));
     await page.evaluate(async()=>plugin.stage.render());
     await check();
-    assert.equal(await page.locator('textarea.sm-note-input').inputValue(),'Antwort\n\n> Zitat');
     assert.equal(await page.locator('.sm-note-view blockquote').textContent(),'Zitat');
-    await page.locator('textarea.sm-note-input').focus();
+    await page.locator('.sm-note').click();
+    assert.equal(await page.locator('.sm-note-popup textarea').inputValue(),'Antwort\n\n> Zitat');
     await page.evaluate(()=>{
       const s=plugin.stage, cb=window.stageScope.callbacks[0], before=s.index;
       if(cb({key:'ArrowLeft',view:window})!==undefined) throw Error('ArrowLeft intercepted');
       if(cb({key:' ',view:window})!==undefined) throw Error('Space intercepted');
       if(s.index!==before) throw Error('Page turned while editing');
+      if(!s.prev.disabled || !s.next.disabled) throw Error('Page arrows not disabled while editing');
+      s.step(1);
+      s.go(s.index+1);
+      if(s.index!==before) throw Error('Page changed while editing');
       if(cb({key:'Escape',view:window})!==false) throw Error('Escape not consumed');
+      if(document.querySelector('.sm-note-popup')) throw Error('Escape did not close popup');
       if(document.activeElement?.matches('textarea')) throw Error('Escape did not blur');
+      if(s.root.classList.contains('sm-editing-note')) throw Error('Editing navigation lock not cleared');
     });
-    await page.locator('textarea.sm-note-input').blur();
     const keyboard = await page.evaluate(()=>{
-      const s=plugin.stage, root=s.root, area=document.querySelector('textarea.sm-note-input');
+      const s=plugin.stage, root=s.root;
       const own=Object.getOwnPropertyDescriptor(window,'visualViewport');
       Object.defineProperty(window,'visualViewport',{configurable:true,value:{height:420,width:1280,offsetTop:20,offsetLeft:0}});
       try {
-        area.focus();
+        document.querySelector('.sm-note').click();
         s.applyViewport();
-        const box=area.closest('.sm-note'), content=area.closest('.stage-mode-content');
-        const c=content.getBoundingClientRect(), b=box.getBoundingClientRect();
+        const popup=document.querySelector('.sm-note-popup');
+        const p=popup.getBoundingClientRect();
         return {
           height:root.style.getPropertyValue('--sm-vv-height'),
           top:root.style.getPropertyValue('--sm-vv-top'),
           keyboard:root.classList.contains('sm-keyboard'),
           bottom:getComputedStyle(root).getPropertyValue('--sm-bottom').trim(),
           rect:root.getBoundingClientRect().height,
-          visible:b.top>=c.top-1 && b.bottom<=c.bottom+1,
+          visible:p.top>=0 && p.bottom<=421,
           preview:getComputedStyle(s.preview).display
         };
       } finally {
-        area.blur();
+        s.closeNoteEditor();
         if (own) Object.defineProperty(window,'visualViewport',own);
         else delete window.visualViewport;
         s.applyViewport();
@@ -546,12 +561,13 @@ for(const engine of [webkit,chromium]) {
       openStage();
     });
     await check();
-    assert.equal(await page.locator('textarea.sm-note-input').count(),2);
+    assert.equal(await page.locator('textarea.sm-note-input').count(),0);
     assert.equal(await page.locator('.sm-note[data-sm-note="ideen"] .sm-note-title').textContent(),'Titel');
     assert.equal(await page.locator('.sm-note[data-sm-note="plan"] .sm-note-title').textContent(),'Notizen');
-    assert.equal(await page.locator('.sm-note[data-sm-note="ideen"] textarea').inputValue(),'Idee');
     assert.equal(await page.locator('.callout[data-callout="notiz-alt+"]').count(),1);
-    await page.locator('.sm-note[data-sm-note="ideen"] textarea').fill('Sofort gespeichert');
+    await page.locator('.sm-note[data-sm-note="ideen"]').click();
+    assert.equal(await page.locator('.sm-note-popup textarea').inputValue(),'Idee');
+    await page.locator('.sm-note-popup textarea').fill('Sofort gespeichert');
     await page.evaluate(()=>plugin.close());
     await page.waitForFunction(()=>window.noteSource.includes('> Sofort gespeichert'),undefined,{timeout:4000});
     assert.ok((await page.evaluate(()=>window.noteSource)).includes('> [!notiz-ideen]+ Titel\n> Sofort gespeichert'));
