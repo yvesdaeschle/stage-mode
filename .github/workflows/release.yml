@@ -22,7 +22,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,8 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -83,5 +83,5 @@ jobs:
             --jq '[.[] | select(.tagName | startswith("v"))] | sort_by(.createdAt) | reverse | .[2:] | .[].tagName' |
           while IFS= read -r old; do
             [ -n "$old" ] || continue
-            gh release delete "$old" --yes --cleanup-tag
+            gh release delete "$old" --yes --cleanup-tag || true
           done
