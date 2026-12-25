@@ -1,45 +1,126 @@
+<div align="center">
+
+<img src="assets/brand/stage-mode-icon.svg" width="84" height="84" alt="Stage Mode Icon">
+
 # Stage Mode für Obsidian
 
-Stage Mode zeigt deine Markdown-Notiz als blätterbares Vortragsmanuskript mit Gliederung und Timer. Die Notiz bleibt unverändert; nur Eingaben in Notizboxen werden in die Notiz geschrieben.
+**Deine Markdown-Notiz als ruhiges, blätterbares Vortragsmanuskript — mit Gliederung, Timer, Bibelkarten und Live-Notizboxen.**
+
+<p>
+  <a href="https://github.com/yvesdaeschle/stage-mode/releases/latest"><img src="https://img.shields.io/github/v/release/yvesdaeschle/stage-mode?label=Release&color=F4CE63&labelColor=24211D&style=flat" alt="Aktuelles Release"></a>
+  <a href="https://github.com/yvesdaeschle/stage-mode/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvesdaeschle/stage-mode/verify.yml?branch=main&label=Verify&labelColor=24211D&logo=githubactions&logoColor=white&style=flat" alt="Verify CI Status"></a>
+  <a href="manifest.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fyvesdaeschle%2Fstage-mode%2Fmain%2Fmanifest.json&query=%24.minAppVersion&prefix=%E2%89%A5%20&label=Obsidian&color=7C3AED&labelColor=24211D&logo=obsidian&logoColor=white&style=flat" alt="Mindestversion von Obsidian"></a>
+  <img src="https://img.shields.io/badge/Plattform-Desktop%20%26%20Mobil-24533B?labelColor=24211D&style=flat" alt="Desktop und Mobil">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/yvesdaeschle/stage-mode?label=Lizenz&color=193D68&labelColor=24211D&style=flat" alt="MIT-Lizenz"></a>
+</p>
+
+<p>
+  <a href="#vorschau">Vorschau</a> ·
+  <a href="#highlights">Highlights</a> ·
+  <a href="#einen-vortrag-starten">Schnellstart</a> ·
+  <a href="#navigation">Navigation</a> ·
+  <a href="#manuskript-und-optionen">Optionen</a> ·
+  <a href="#installation-und-entwicklung">Installation</a>
+</p>
+
+</div>
+
+---
 
 ## Vorschau
 
-Die Screenshots zeigen Stage Mode in Obsidian mit der Beispielnotiz [`examples/stage-mode-demo.md`](examples/stage-mode-demo.md).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hero-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/hero-light.png">
+  <img src="assets/screenshots/hero-light.png" width="100%" alt="Stage Mode auf Desktop und Smartphone mit Beispielnotiz">
+</picture>
 
-### Desktop
+<p align="center">
+  <sub>Auf Basis der Beispielnotiz <a href="examples/stage-mode-demo.md"><code>stage-mode-demo.md</code></a> · Einzelansichten: <a href="assets/screenshots/stage-mode-desktop.png">Desktop (Papier)</a> · <a href="assets/screenshots/stage-mode-yellow.png">Mobil (Gelb)</a></sub>
+</p>
 
-![Stage Mode mit der Beispielnotiz auf dem Desktop](assets/screenshots/stage-mode-desktop.png)
+Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizboxen) werden gezielt zurückgeschrieben.
 
-### Gelb-Thema in schmaler Ansicht
+### Vier Farbschemata — für jedes Licht
 
-<img src="assets/screenshots/stage-mode-yellow.png" width="300" alt="Stage Mode im Gelb-Thema auf einem schmalen Bildschirm">
+![Stage Mode in den vier Farbschemata Papier, Gelb, Hell und Dunkel](assets/screenshots/themes-showcase.png)
+
+### Aa-Menü & Gliederung
+
+![Geöffnetes Aa-Menü mit Sitzungsoptionen neben der Gliederung](assets/screenshots/controls-showcase.png)
+
+### Bibel-Leseansicht & Notizboxen
+
+![Vergrößerte Bibel-Leseansicht neben dem verschiebbaren Notizbox-Popup](assets/screenshots/features-showcase.png)
+
+---
+
+## Highlights
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Seitenumbrüche &amp; Gliederung</strong><br>
+      Vier Modi (<code>hybrid</code>, <code>h2</code>, <code>auto</code>, <code>hr</code>), manuelle Umbrüche per <code>&lt;!-- page --&gt;</code>, Vorschau auf die nächste Zeile oder Lesestelle sowie direkter Seitensprung mit Fortschrittshaken.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Uhr, Countdown &amp; Wiederaufnahme</strong><br>
+      Stoppuhr oder Countdown über <code>duration</code>, optionale Uhrzeit oder Aus, gelbe Vorwarnzeit, rote Überziehung und automatische Wiederaufnahme innerhalb von fünf Minuten.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Vier ruhige Farbschemata</strong><br>
+      <strong>Papier</strong>, <strong>Gelb</strong> (Moderationskarte), <strong>Hell</strong> und <strong>Dunkel</strong> — dazu Schriftgröße (10–52 px), vier Schriften, drei Zeilenabstände und Rücksicht auf Safe Areas und reduzierte Bewegung.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Bibelkarten &amp; Auto-Erkennung</strong><br>
+      Eigene Karten für <code>[!bibel]</code> und <code>[!lesen]</code>, tippbare Leseansicht mit sichtbarer Uhr, lokale Kapitelnotizen samt Kapitelwechsel sowie optionale Erkennung im Fließtext.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Live-Notizboxen</strong><br>
+      <code>[!notiz-id]</code> rendert Markdown direkt im Manuskript. Bearbeiten öffnet ein verschiebbares Popup mit automatischer Speicherung und Konfliktschutz bei externen Änderungen.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Sperre &amp; Sync-Engine-Pause</strong><br>
+      Vier einzeln schaltbare Schutzbereiche (Darstellung, Links, Uhr-Reset, Beenden), zweistufiges Beenden sowie optionales Pausieren von <code>sync-engine</code> während des Vortrags.
+    </td>
+  </tr>
+</table>
+
+---
 
 ## Einen Vortrag starten
 
 1. Öffne eine Markdown-Notiz und starte Stage Mode über **Stage Mode: Stage Mode öffnen** in der Befehlspalette oder über das Präsentationssymbol in der Seitenleiste. Ohne geöffnete Markdown-Notiz erscheint ein Hinweis. Auf dem Handy öffnet Stage Mode die Notiz im Vollbild und blendet Obsidians untere Navigation aus; beim Beenden wird sie wiederhergestellt.
-2. Unter **Aa** stellst du Schriftgröße (10–52 px in Zweierschritten), Schriftart (Sans, Offen, Serif oder Theme = deine Obsidian-Schrift), Zeilenabstand (Kompakt, Normal, Luftig) und Farbschema (Papier, Gelb, Hell, Dunkel) ein. Das warme Gelb einer Moderationskarte findest du unter **Aa → Thema → Gelb**. Die Seiten passen sich an Fenstergröße und Drehung an und lassen Platz für Aussparungen oder den Home-Indikator. Bei reduzierter Bewegung entfällt die Einblend-Animation der Gliederung. Die dünne Leiste am unteren Rand zeigt den Seitenfortschritt.
+2. Unter **Aa** stellst du Schriftgröße (10–52 px in Zweierschritten), Schriftart (**Sans**, **Offen**, **Serif** oder **Theme** = deine Obsidian-Schrift), Zeilenabstand (**Kompakt**, **Normal**, **Luftig**) und Farbschema (**Papier**, **Gelb**, **Hell**, **Dunkel**) ein. Das warme Gelb einer Moderationskarte findest du unter **Aa → Thema → Gelb**. Die Seiten passen sich an Fenstergröße und Drehung an und lassen Platz für Aussparungen oder den Home-Indikator. Bei reduzierter Bewegung entfällt die Einblend-Animation der Gliederung. Die dünne Leiste am unteren Rand zeigt den Seitenfortschritt.
 3. Tippe auf die Uhr oben in der Mitte, sobald dein Vortrag beginnt; ein weiterer Tipp pausiert sie. Standardmäßig ist die Uhr eine Stoppuhr. Unter **Einstellungen → Stage Mode → Zeit und Gliederung** oder in den Sitzungsoptionen stellst du sie auf die aktuelle Uhrzeit um oder blendest sie aus.
-4. Zum Beenden drückst du zweimal **Esc** innerhalb von drei Sekunden. Auf dem Touchscreen tippst du in die Mitte, dann auf **Beenden** und **Wirklich beenden?**. Bei großen Bildern oder Callouts erreichst du **Beenden …** auch über die Seitenzahl oben rechts.
+4. Zum Beenden drückst du zweimal <kbd>Esc</kbd> innerhalb von drei Sekunden. Auf dem Touchscreen tippst du in die Mitte, dann auf **Beenden** und **Beenden?**. Bei großen Bildern oder Callouts erreichst du **Beenden …** auch über die Seitenzahl oben rechts.
+
+> [!TIP]
+> **Funktionstest:** [`examples/stage-mode-feature-test.md`](examples/stage-mode-feature-test.md) führt Seite für Seite durch sämtliche Funktionen — ideal nach einem Update oder zum Kennenlernen.
 
 ## Navigation
 
 | Aktion | Tastatur oder Presenter | Maus oder Touch |
 | --- | --- | --- |
-| Weiter | →, Bild ↓ (PageDown) oder Leertaste | Rechts tippen oder nach links wischen |
-| Zurück | ←, Bild ↑ (PageUp) oder Umschalt + Leertaste | Links tippen oder nach rechts wischen |
-| Zum Anfang oder Ende | Pos1 (Home) oder Ende (End) | Erste oder letzte Seite in der Gliederung wählen |
+| Weiter | <kbd>→</kbd>, <kbd>Bild ↓</kbd> (`PageDown`) oder <kbd>Leertaste</kbd> | Rechts tippen oder nach links wischen |
+| Zurück | <kbd>←</kbd>, <kbd>Bild ↑</kbd> (`PageUp`) oder <kbd>Umschalt</kbd> + <kbd>Leertaste</kbd> | Links tippen oder nach rechts wischen |
+| Zum Anfang oder Ende | <kbd>Pos1</kbd> (`Home`) oder <kbd>Ende</kbd> (`End`) | Erste oder letzte Seite in der Gliederung wählen |
 | Gliederung öffnen | | Oben rechts auf die Seitenzahl tippen |
-| Vorherige / nächste Seite | | Schaltflächen ‹ / › an den Rändern (an Anfang und Ende deaktiviert) |
-| Bibel-Leseansicht öffnen / schließen | Titel mit Tab fokussieren, Enter zum Öffnen; Enter oder Esc zum Schließen | Titelzeile antippen / in die Leseansicht tippen |
-| Menü oder Gliederung schließen | Esc | Außerhalb des Menüs tippen |
+| Vorherige / nächste Seite | | Schaltflächen `‹` / `›` an den Rändern (an Anfang und Ende deaktiviert) |
+| Bibel-Leseansicht öffnen / schließen | Titel mit <kbd>Tab</kbd> fokussieren, <kbd>Enter</kbd> zum Öffnen; <kbd>Enter</kbd> oder <kbd>Esc</kbd> zum Schließen | Titelzeile antippen / in die Leseansicht tippen |
+| Menü oder Gliederung schließen | <kbd>Esc</kbd> | Außerhalb des Menüs tippen |
 
 Die äußeren 20 % des Lesebereichs dienen zum Blättern; Links (auch unaufgelöste), Kontrollkästchen, Callouts und Medien haben Vorrang. Ein Tipp in die Mitte blendet die Leiste mit **Gliederung** und **Beenden** ein oder aus. Beim Start bleibt sie etwa vier Sekunden lang sichtbar.
 
 Reicht eine Seite nicht für den gesamten Text, bleibt sie scrollbar. **Weiter** scrollt zuerst um etwa 85 % der sichtbaren Höhe und wechselt erst am Seitenende zur nächsten Seite; **Zurück** arbeitet entsprechend in Gegenrichtung.
 
-Mit Tab fokussierst du eine Schaltfläche, die Leertaste löst sie aus. Zum Blättern bleiben die Pfeiltasten verfügbar.
+Mit <kbd>Tab</kbd> fokussierst du eine Schaltfläche, die <kbd>Leertaste</kbd> löst sie aus. Zum Blättern bleiben die Pfeiltasten verfügbar.
 
-Das Beenden ist zweistufig: Einmal **Esc** oder **Beenden** bereitet es vor („Wirklich beenden?“, drei Sekunden gültig) und blendet die Leiste mit **Gliederung** und **Beenden** ein. Ein zweites **Esc** innerhalb dieser Zeit beendet Stage Mode; ohne zweiten Schritt wird die Anfrage verworfen. **Beenden …** am Ende der Gliederung funktioniert genauso. Änderungen in Notizboxen werden beim Beenden gespeichert.
+Das Beenden ist zweistufig: Einmal <kbd>Esc</kbd> oder **Beenden** bereitet es vor (**Beenden?**, drei Sekunden gültig) und blendet die Leiste mit **Gliederung** und **Beenden** ein. Ein zweites <kbd>Esc</kbd> innerhalb dieser Zeit beendet Stage Mode; ohne zweiten Schritt wird die Anfrage verworfen. **Beenden …** am Ende der Gliederung funktioniert genauso. Änderungen in Notizboxen werden beim Beenden gespeichert.
 
 ## Manuskript und Optionen
 
@@ -98,15 +179,16 @@ Alle Callout-Typen bleiben sichtbar. Fettgedruckte Stellen erscheinen als Kernau
 > ![[1. Mose 49#33-50:2]]
 ```
 
-- **[!bibel]** zeigt eine blaue Karte mit Buchsymbol. Der Text bleibt vollständig sichtbar.
-- **[!lesen]** zeigt eine grüne Karte mit offenem Buch und „LIES“. Vorhandene Titel wie `[!bibel] Lies Jesaja 41:10` gelten ebenfalls als Lesestellen.
+- **`[!bibel]`** zeigt eine blaue Karte mit Buchsymbol. Der Text bleibt vollständig sichtbar.
+- **`[!lesen]`** zeigt eine grüne Karte mit offenem Buch und „LIES“. Vorhandene Titel wie `[!bibel] Lies Jesaja 41:10` gelten ebenfalls als Lesestellen.
 - Ohne eigenen Titel übernimmt Stage Mode die Stellen aus den Einbettungen; ein eigener Titel hat Vorrang.
-- Tippe auf die Titelzeile (Tastatur: mit Tab fokussieren, Enter drücken), um die Leseansicht mit größerer Schrift und sichtbarer Uhr zu öffnen. Die Uhr erscheint dort auch dann, wenn sie sonst ausgeblendet ist. Erneut tippen, Enter oder Esc führt zur vorherigen Position samt Scrollposition zurück. Wischen oder ←/→ schließt die Leseansicht und blättert im Manuskript weiter.
+- Tippe auf die Titelzeile (Tastatur: mit <kbd>Tab</kbd> fokussieren, <kbd>Enter</kbd> drücken), um die Leseansicht mit größerer Schrift und sichtbarer Uhr zu öffnen. Die Uhr erscheint dort auch dann, wenn sie sonst ausgeblendet ist. Erneut tippen, <kbd>Enter</kbd> oder <kbd>Esc</kbd> führt zur vorherigen Position samt Scrollposition zurück. Wischen oder <kbd>←</kbd>/<kbd>→</kbd> schließt die Leseansicht und blättert im Manuskript weiter.
 - Am unteren Rand erscheint die erste Lesestelle der nächsten Seite. Sie hat Vorrang vor **Nächste Zeile**. Beide Vorschauen lassen sich unabhängig schalten.
 
 Stage Mode liest lokale Kapitelnotizen mit nummerierten Überschriften wie `###### 11`. Einzelverse, mehrere Einbettungen, Listen, Bereiche und Kapitelwechsel werden ohne zusätzliches Plugin unterstützt. Verwende den Dateinamen des Kapitels, bei Bedarf mit Ordnerpfad. Kurzformen und Abkürzungen aller Bücher wie `![[1Mo 49:33-50:2]]` oder `![[Ps 23#1-3]]` werden erkannt; Kapitel jenseits des letzten Kapitels eines Buches gelten als ungültig. Für Kapitelwechsel bleibt Stage Mode im Ordner des ersten Kapitels. Fehlt dort eine Kapiteldatei, zeigt die Karte einen Hinweis wie „Psalm 78 nicht gefunden“; eine nicht vorhandene Versnummer erscheint als „Vers nicht gefunden“. Bei Büchern mit nur einem Kapitel funktioniert auch `![[Judas#3-4]]` mit der Notiz `Judas.md`.
 
-Stage Mode lädt keine Bibeltexte herunter. Karten aus Bible Study Companion werden ohne doppelte Kopfzeilen und Links angezeigt; für helle und dunkle Darstellung sind keine CSS-Snippets nötig. Die Kartengestaltung ist immer aktiv.
+> [!NOTE]
+> Stage Mode lädt keine Bibeltexte herunter. Karten aus Bible Study Companion werden ohne doppelte Kopfzeilen und Links angezeigt; für helle und dunkle Darstellung sind keine CSS-Snippets nötig. Die Kartengestaltung ist immer aktiv.
 
 ### Bibelstellen automatisch erkennen
 
@@ -143,13 +225,13 @@ Mit einer eigenen Callout-Zeile legst du fest, wo du im Vortrag schreiben kannst
 > Bisherige Notiz …
 ```
 
-In Stage Mode zeigt jede Notizbox ihren Inhalt als gerendertes Markdown (Absätze, Listen, Zitate, Fettdruck, Links). Tippe in die Box, um sie zu bearbeiten: Die Box selbst bleibt unverändert an ihrem Platz, und ein Popup öffnet sich mit dem Markdown-Quelltext in einem Feld, das mit drei Zeilen startet, beim Schreiben mitwächst und danach innen scrollt. Pfeiltasten, Leertaste und Eingabe bearbeiten den Text, Esc oder **Fertig** schließt das Popup. Während der Bearbeitung sind Seitenwechsel gesperrt. Auf dem Handy erscheint das Popup im oberen Bildschirmbereich, damit es nicht von der Bildschirmtastatur verdeckt wird; am Titel lässt es sich verschieben, und die Position bleibt für die Sitzung erhalten. Der Status „Gespeichert“ bleibt dabei an fester Stelle. Notizboxen bleiben auch bei aktiver Sperre beschreibbar. Deine Eingabe wird nach einer kurzen Pause nur in diesem Kasten in die Notiz geschrieben; im Kasten erscheint „Gespeichert“. Wurde die Datei inzwischen woanders geändert oder fehlt die Box, speichert Stage Mode sie nicht mehr und weist darauf hin. Unter **Aa → Optionen für diese Sitzung** kannst du **Notizboxen** abschalten; dann erscheinen die Kästen als normale Callouts.
+In Stage Mode zeigt jede Notizbox ihren Inhalt als gerendertes Markdown (Absätze, Listen, Zitate, Fettdruck, Links). Tippe in die Box, um sie zu bearbeiten: Die Box selbst bleibt unverändert an ihrem Platz, und ein Popup öffnet sich mit dem Markdown-Quelltext in einem Feld, das mit drei Zeilen startet, beim Schreiben mitwächst und danach innen scrollt. Pfeiltasten, Leertaste und Eingabe bearbeiten den Text, <kbd>Esc</kbd> oder **Fertig** schließt das Popup. Während der Bearbeitung sind Seitenwechsel gesperrt. Auf dem Handy erscheint das Popup im oberen Bildschirmbereich, damit es nicht von der Bildschirmtastatur verdeckt wird; am Titel lässt es sich verschieben, und die Position bleibt für die Sitzung erhalten. Der Status „Gespeichert“ bleibt dabei an fester Stelle. Notizboxen bleiben auch bei aktiver Sperre beschreibbar. Deine Eingabe wird nach einer kurzen Pause nur in diesem Kasten in die Notiz geschrieben; im Kasten erscheint „Gespeichert“. Wurde die Datei inzwischen woanders geändert oder fehlt die Box, speichert Stage Mode sie nicht mehr und weist darauf hin. Unter **Aa → Optionen für diese Sitzung** kannst du **Notizboxen** abschalten; dann erscheinen die Kästen als normale Callouts.
 
 Die ID darf Buchstaben, Ziffern, `-` und `_` enthalten und wird ohne Beachtung der Groß-/Kleinschreibung verglichen. Ein optionales `+` oder `-` direkt nach der schließenden Klammer (Obsidian-Faltsyntax, z. B. `> [!notiz-ideen]+`) gehört nicht zur ID. Ohne Titel heißt die Box „Notizen“. Notizboxen in Codeblöcken oder `%%`-Kommentaren werden nicht als Eingabefelder erkannt. Das Leeren einer Box entfernt ihren Text beim Speichern aus der Notiz. Beim Beenden, Deaktivieren oder Neuladen versucht Stage Mode, ausstehende Änderungen zu speichern; schließt du das Obsidian-Fenster direkt, ist das Speichern nicht garantiert.
 
 ### Fußnoten
 
-Die Definition einer Fußnote wandert in Stage Mode ans Ende des Textabschnitts, der die Referenz enthält (bis zum nächsten erzwungenen Seitenumbruch). Sie kann deshalb auf einer späteren Seite stehen als die Hochzahl im Text. Ein Klick auf die Referenz oder den ↩-Link wechselt zur Seite des Ziels und scrollt es in Sicht, ohne die URL zu ändern; das funktioniert auch bei aktiver Sperre. Fußnoten ohne passende Definition im Manuskript bleiben unverändert.
+Die Definition einer Fußnote wandert in Stage Mode ans Ende des Textabschnitts, der die Referenz enthält (bis zum nächsten erzwungenen Seitenumbruch). Sie kann deshalb auf einer späteren Seite stehen als die Hochzahl im Text. Ein Klick auf die Referenz oder den `↩`-Link wechselt zur Seite des Ziels und scrollt es in Sicht, ohne die URL zu ändern; das funktioniert auch bei aktiver Sperre. Fußnoten ohne passende Definition im Manuskript bleiben unverändert.
 
 ### YAML-Frontmatter
 
@@ -167,14 +249,17 @@ stage:
 ---
 ```
 
-**Oberste Ebene**
+<details>
+<summary><strong>Alle Frontmatter-Eigenschaften anzeigen</strong></summary>
+
+#### Oberste Ebene
 
 | Eigenschaft | Werte | Bedeutung |
 | --- | --- | --- |
 | `duration` | Zahl in Minuten, z. B. `15` oder `2.5`; `0` oder fehlt | Vortragsdauer. Positive Werte legen einen Countdown fest; `0` oder fehlende Angabe bedeuten Stoppuhr (zählt aufwärts). Negative oder ungültige Werte werden wie `0` behandelt. |
 | `breaks` | `hybrid`, `h2`, `auto`, `hr` (`---`) | Seitenumbrüche für diese Notiz; überschreibt den Gerätestandard (siehe [Seitenumbrüche](#seitenumbrüche)). Ungültige Werte werden ignoriert. |
 
-**Optionen unter `stage:`**
+#### Optionen unter `stage:`
 
 `stage` muss ein YAML-Objekt sein. Alle Schalter erwarten `true` oder `false`; `clock` und `warning` haben eigene Werte. Die Spalte Standard nennt die Plugin-Vorgabe. Fehlt ein Schlüssel oder ist der Wert ungültig, gilt deine Einstellung im Vault.
 
@@ -199,6 +284,8 @@ stage:
 | `exit` | `true` | Sperre schützt vor dem Beenden. |
 
 `pauseSync` wird in der Notiz ignoriert und lässt sich nur in den Plugin-Einstellungen einschalten. Änderungen im Frontmatter wirken beim nächsten Öffnen.
+
+</details>
 
 ## Eine Notiz vorbereiten
 
@@ -234,10 +321,10 @@ Unter **Aa → Seitenumbruch** wählst du den Standard für dein Gerät. Mit der
 
 | Menü | Wert für `breaks` | Wann beginnt eine neue Seite? |
 | --- | --- | --- |
-| Hybrid | `hybrid` | Bei `<!-- page -->`, bei jeder Überschrift der Ebene 2 (`##`) und automatisch, sobald der nächste Inhalt nicht mehr auf die Seite passt. Das ist die Voreinstellung. |
-| H2 | `h2` | Bei `<!-- page -->` und bei jeder Überschrift der Ebene 2 (`##`). Kein automatischer Umbruch nach Platz; lange Abschnitte bleiben scrollbar. |
-| Auto | `auto` | Bei `<!-- page -->` und automatisch, sobald der nächste Inhalt nicht mehr auf die Seite passt. `##`-Überschriften lösen allein keine neue Seite aus. |
-| `---` | `hr` | Bei `<!-- page -->` und bei jeder alleinstehenden `---`-Zeile. Kein automatischer Umbruch; lange Abschnitte bleiben scrollbar. |
+| **Hybrid** | `hybrid` | Bei `<!-- page -->`, bei jeder Überschrift der Ebene 2 (`##`) und automatisch, sobald der nächste Inhalt nicht mehr auf die Seite passt. Das ist die Voreinstellung. |
+| **H2** | `h2` | Bei `<!-- page -->` und bei jeder Überschrift der Ebene 2 (`##`). Kein automatischer Umbruch nach Platz; lange Abschnitte bleiben scrollbar. |
+| **Auto** | `auto` | Bei `<!-- page -->` und automatisch, sobald der nächste Inhalt nicht mehr auf die Seite passt. `##`-Überschriften lösen allein keine neue Seite aus. |
+| **`---`** | `hr` | Bei `<!-- page -->` und bei jeder alleinstehenden `---`-Zeile. Kein automatischer Umbruch; lange Abschnitte bleiben scrollbar. |
 
 **Hybrid kombiniert H2 und Auto:** Hybrid verbindet die feste Gliederung durch `##` mit dem automatischen Umbruch von Auto. Auto eignet sich für fortlaufenden Text, Hybrid für ein gegliedertes Vortragsmanuskript. In Hybrid und H2 erzwingen nur `##`-Überschriften einen Umbruch; `#` sowie `###` bis `######` tun das nicht. Ein einzelner `#`-Titel bleibt mit der direkt folgenden `##`-Überschrift auf der Titelseite.
 
@@ -262,13 +349,20 @@ Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schli
 
 Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.js` und `styles.css` in den Ordner `.obsidian/plugins/stage-mode/` deines Vaults. Aktiviere **Stage Mode** anschließend in Obsidian unter **Community-Plugins**. Nach einem Update lade das Plugin neu.
 
-**Funktionstest:** [`examples/stage-mode-feature-test.md`](examples/stage-mode-feature-test.md) führt durch alle Funktionen: Timer, Navigation, Seitenumbrüche, Darstellung, Gliederung, Vorschauen, Bibelkarten (inklusive Kapitelwechsel und Kurzformen), Regiehinweise, Callouts, Links, Aufgaben, Medien, Fußnoten, Notizboxen, Sperre, Sitzungsoptionen, Wiederaufnahme, Sync-Engine-Pause und Bildschirm-wach-Halten. Kopiere die Datei in deinen Vault, öffne sie in Stage Mode und arbeite die Seiten der Reihe nach durch. Eingebettete Beispiele wie die Psalm-Kapitelnotiz oder das Bild musst du gegebenenfalls durch eigene Dateien ersetzen.
+> [!IMPORTANT]
+> Fertige Pakete findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/stage-mode/releases/latest)**. Eine vorhandene `data.json` mit deinen Einstellungen bleibt beim Aktualisieren erhalten.
 
 ### Installation auf weiteren Geräten
 
-Fertige Pakete findest du unter [GitHub Releases](https://github.com/yvesdaeschle/stage-mode/releases/latest). Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main`, bei Tags `v<Version>` und manuell, ob zur Version in `manifest.json` bereits ein Release existiert. Für eine neue Version führt er `npm run verify` aus, lädt `stage-mode-<Version>.zip` sowie `main.js`, `manifest.json` und `styles.css` hoch und behält nur die zwei neuesten Releases; ältere Releases und Tags werden gelöscht. Mit `npm run package` erstellst du `releases/stage-mode-<Version>.zip` lokal; ältere Stage-Mode-Pakete direkt unter `releases/` werden entfernt, Vault-Sicherungen bleiben erhalten. Entpacke das Archiv unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine eingerichtete Synchronisierung übertragen, sofern die Synchronisierung Community-Plugins einschließt. Danach aktivierst du das Plugin auf dem Zielgerät oder lädst es neu. Eine vorhandene `data.json` mit den Einstellungen bleibt erhalten. Build und Deployment laufen auf einem Desktop.
+Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main`, bei Tags `v<Version>` und manuell, ob zur Version in `manifest.json` bereits ein Release existiert. Für eine neue Version führt er `npm run verify` aus, lädt `stage-mode-<Version>.zip` sowie `main.js`, `manifest.json` und `styles.css` hoch und behält nur die zwei neuesten Releases; ältere Releases und Tags werden gelöscht. Mit `npm run package` erstellst du `releases/stage-mode-<Version>.zip` lokal; ältere Stage-Mode-Pakete direkt unter `releases/` werden entfernt, Vault-Sicherungen bleiben erhalten. Entpacke das Archiv unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine eingerichtete Synchronisierung übertragen, sofern die Synchronisierung Community-Plugins einschließt. Danach aktivierst du das Plugin auf dem Zielgerät oder lädst es neu. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
+
+<p>
+  <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?labelColor=24211D&logo=nodedotjs&logoColor=white&style=flat" alt="Node.js 22 oder neuer">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?labelColor=24211D&logo=typescript&logoColor=white&style=flat" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Playwright-WebKit%20%26%20Chromium-2EAD33?labelColor=24211D&logo=playwright&logoColor=white&style=flat" alt="Playwright UI-Tests">
+</p>
 
 Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausführen. Für automatisches Neuladen muss Obsidian mit dem Ziel-Vault laufen. Das Skript nutzt die Obsidian-CLI; ist sie nicht erreichbar, versucht es das Neuladen über die Obsidian-URI. Ohne laufendes Obsidian werden die Dateien trotzdem installiert und du lädst das Plugin manuell neu.
 
@@ -281,11 +375,14 @@ Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausf�
 | `npm run package` | Prüfen, bauen und portables ZIP unter `releases/` erzeugen |
 | `npm run deploy` | Prüfen, bauen, sichern, installieren und neu laden (über CLI oder URI, sonst Hinweis) |
 | `npm run update` | Gleicher Ablauf wie `deploy`, für die Aktualisierungs-Skripte |
-| `npm run dev` | Bei Start und Änderungen an `src`, `styles.css`, `manifest.json` oder Buildskript aktualisieren; Strg+C beendet die Überwachung |
+| `npm run dev` | Bei Start und Änderungen an `src`, `styles.css`, `manifest.json` oder Buildskript aktualisieren; <kbd>Strg</kbd>+<kbd>C</kbd> beendet die Überwachung |
 | `npm run rollback` | Letzte Sicherung des gewählten Vaults wiederherstellen und neu laden |
 | `npm run rollback -- --file DATEINAME.zip` | Bestimmte Sicherung aus dem zum Vault gehörenden Unterordner wählen |
 
 Für ein Update per Doppelklick nutze **Stage Mode aktualisieren.command** auf dem Mac oder **Stage Mode aktualisieren.cmd** unter Windows. Beide rufen `npm run update` auf und installieren beim ersten Start fehlende Projektabhängigkeiten.
+
+<details>
+<summary><strong>Vault-Konfiguration, Sicherungen und Tests</strong></summary>
 
 Standardziel ist der Vault `Notes` im Ordner `Documents` des Benutzerkontos. Mit `npm run update -- --vault Test` wählst du einen anderen Vault. Für abweichende Speicherorte kopierst du `deploy.example.json` nach `deploy.local.json` und passt die Kopie an:
 
@@ -309,6 +406,8 @@ Unter Windows sind Pfade wie `C:/Users/Name/Documents/Notes` möglich. Der Name 
 Sicherungen stehen unter `releases/<Vault-Kennung>/` mit Zeitstempel und Versionsnummer. Ein Rollback sichert bei eingeschalteter Sicherung auch den vorherigen Stand. Identische Pakete erzeugen keine weitere Sicherung. Bei einer unvollständigen Installation bricht das Skript ab, damit du die vorhandenen Dateien prüfen kannst. Betroffen sind nur die drei installierten Dateien, nicht Quellcode, Einstellungen oder Notizen. Beende vor einem Rollback den Watcher.
 
 Weitere Prüfungen: `npm run test:deploy` verwendet temporäre Vaults. Für `npm run test:ui` vorher `npx playwright install webkit chromium` ausführen. Auf dem Mac kann bei fehlendem Playwright-Chromium auch das installierte Google Chrome verwendet werden. Die UI-Tests verwenden die Plugin-Logik mit einer nachgebildeten Obsidian-Umgebung. GitHub Actions führt `npm run verify` bei Pull Requests und Änderungen auf `main` aus; der Verify-Workflow installiert nichts in deinem Vault und erstellt keine Releases.
+
+</details>
 
 ## Lizenz
 

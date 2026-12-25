@@ -189,10 +189,11 @@ class Stage extends Component {
     if (this.prefs.awake) keepAwake(this, this.doc);
     button(this.zen, 'Gliederung', () => this.panel(this.drawer));
     const exit = button(this.zen, '', () => this.requestExit());
-    const exitLabel = exit.createSpan({ text: 'Beenden' });
+    const exitLabel = exit.createSpan({ cls: 'sm-exit-label', text: 'Beenden' });
     this.cancelExit = () => {
       this.win.clearTimeout(this.confirmId);
       this.confirmId = 0;
+      exit.classList.remove('is-confirming');
       exitLabel.textContent = 'Beenden';
     };
     this.requestExit = () => {
@@ -209,7 +210,8 @@ class Stage extends Component {
       this.win.clearTimeout(this.confirmId);
       this.zen.hidden = false;
       this.idle();
-      exitLabel.textContent = 'Wirklich beenden?';
+      exit.classList.add('is-confirming');
+      exitLabel.textContent = 'Beenden?';
       this.confirmId = this.win.setTimeout(this.cancelExit, 3000);
     };
     const icons = ['list', 'log-out'];

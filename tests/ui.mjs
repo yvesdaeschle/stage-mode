@@ -239,9 +239,53 @@ for(const engine of [webkit,chromium]) {
       s.layout();
     });
     assert.ok(await page.getByText('Absatz 34',{exact:true}).isVisible());
+    for (const [w,h] of [[320,568],[390,844],[430,932],[507,768],[1280,720]]) {
+      await page.setViewportSize({width:w,height:h});
+      const exitCheck = await page.evaluate(()=>{
+        const s=plugin.stage;
+        s.cancelExit();
+        s.zen.hidden=false;
+        const measure=()=>{
+          const zen=s.zen.getBoundingClientRect();
+          const btn=s.zen.children[1];
+          const label=btn.querySelector('.sm-exit-label');
+          const icon=btn.firstElementChild.getBoundingClientRect();
+          const range=document.createRange();
+          range.selectNodeContents(label.firstChild);
+          return {
+            w:zen.width,h:zen.height,left:zen.left,right:innerWidth-zen.right,
+            lines:range.getClientRects().length,
+            confirming:btn.classList.contains('is-confirming'),
+            text:label.textContent,
+            iconVisible:icon.width>0 && icon.height>0,
+            overflow:s.zen.scrollWidth>s.zen.clientWidth+1,
+            centerDiff:Math.abs((icon.top+icon.bottom)/2-(range.getBoundingClientRect().top+range.getBoundingClientRect().bottom)/2)
+          };
+        };
+        const before=measure();
+        s.requestExit();
+        const after=measure();
+        s.cancelExit();
+        const reset=measure();
+        return {before,after,reset};
+      });
+      assert.equal(exitCheck.before.confirming,false,w+'x'+h+' resting state');
+      assert.equal(exitCheck.before.text,'Beenden',w+'x'+h+' resting text');
+      assert.equal(exitCheck.after.confirming,true,w+'x'+h+' confirming state');
+      assert.equal(exitCheck.after.text,'Beenden?',w+'x'+h+' confirming text');
+      assert.equal(exitCheck.after.lines,1,w+'x'+h+' wrapped');
+      assert.equal(exitCheck.after.overflow,false,w+'x'+h+' overflow');
+      assert.equal(exitCheck.after.iconVisible,true,w+'x'+h+' icon hidden');
+      assert.ok(Math.abs(exitCheck.after.w-exitCheck.before.w)<0.5,w+'x'+h+' width jump '+exitCheck.before.w+' -> '+exitCheck.after.w);
+      assert.ok(Math.abs(exitCheck.after.h-exitCheck.before.h)<0.5,w+'x'+h+' height jump '+exitCheck.before.h+' -> '+exitCheck.after.h);
+      assert.ok(Math.abs(exitCheck.after.left-exitCheck.after.right)<1.5,w+'x'+h+' not centered');
+      assert.ok(exitCheck.before.centerDiff<2 && exitCheck.after.centerDiff<2,w+'x'+h+' vertical misalignment');
+      assert.equal(exitCheck.reset.confirming,false,w+'x'+h+' cancel state');
+    }
+    await page.setViewportSize({width:390,height:844});
     await page.locator('header button:last-child').tap();
     await page.locator('.sm-exit').tap();
-    await page.getByText('Wirklich beenden?',{exact:true}).tap();
+    await page.getByText('Beenden?',{exact:true}).tap();
     assert.equal(await page.locator('.stage-mode-overlay').count(),0);
     assert.deepEqual(errors,[]);
     await page.evaluate(async()=>{
