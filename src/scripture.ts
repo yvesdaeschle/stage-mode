@@ -79,6 +79,7 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
         const body = group.ownerDocument.createElement('div');
         body.className = 'sm-verses';
         const seen = new Set<string>();
+        let lastVerse: {chapter: number; number: number} | null = null;
         let resolved = false;
         try {
           // Prefer the actual link over an alias. Resolve later chapters in that same edition.
@@ -86,6 +87,7 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
             (ref.title === ref.original ? null : resolve(ref.folder + ref.title));
           if (!firstFile) continue;
           for (const {start,end,last} of ref.ranges) {
+            let isNewRange = lastVerse !== null;
             for (let ch = ref.chapter; ch <= last; ch++) {
               const initial = ch === ref.chapter;
               const path = firstFile.path.replace(/\.md$/i,'').replace(/\d+$/, String(ch));
@@ -108,6 +110,11 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
                 const key = ch + ':' + n;
                 if (seen.has(key)) continue;
                 seen.add(key);
+                if (isNewRange && lastVerse && (lastVerse.chapter !== ch || n !== lastVerse.number + 1)) {
+                  body.createDiv({cls:'sm-verse-rule', attr:{'aria-hidden':'true'}});
+                }
+                isNewRange = false;
+                lastVerse = {chapter: ch, number: n};
                 const row = body.createDiv('sm-verse-row');
                 row.createSpan({cls:'sm-vnum', text:!initial && n === 1 ? key : String(n)});
                 const text = map.get(n);

@@ -1,7 +1,7 @@
 {
   "id": "stage-mode",
   "name": "Stage Mode",
-  "version": "1.8.15",
+  "version": "1.8.16",
   "minAppVersion": "1.4.0",
   "description": "Present a note as readable pages with an outline and a timer.",
   "author": "Yves",

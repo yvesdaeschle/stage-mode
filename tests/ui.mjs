@@ -414,18 +414,21 @@ for(const engine of [webkit,chromium]) {
     assert.deepEqual(await page.locator('.sm-zoom .callout-title-inner').allTextContents(),['Psalm 77:11–12, 14','1. Mose 49:33–50:2','Eigener Titel']);
     assert.equal(await page.locator('.sm-preview').innerText(),'Als Nächstes · 📖 Lies 1. Mose 49:33–50:2');
     assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
+    assert.equal(await page.locator('.sm-verse-rule:visible').count(),1);
     await menu();
     await label('Bibelstellen durch Tippen vergrößern');
     assert.equal(await page.locator('.sm-zoom').count(),0);
     await label('Bibelstellen durch Tippen vergrößern');
     await menu();
     assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
+    assert.equal(await page.locator('.sm-verse-rule:visible').count(),1);
     await page.locator('.sm-zoom').first().click();
     assert.ok(await page.locator('.sm-reader').isVisible());
     assert.ok(await page.locator('.sm-clock').isVisible());
     await page.locator('.sm-reader').click();
     assert.equal(await page.locator('.sm-reader').count(),0);
     assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
+    assert.equal(await page.locator('.sm-verse-rule:visible').count(),1);
     await page.locator('.sm-zoom').first().click();
     await page.locator('.sm-reader .callout-title').evaluate(el=>{
       for(const [type,x] of [['pointerdown',180],['pointerup',50]])
@@ -441,6 +444,7 @@ for(const engine of [webkit,chromium]) {
     await check();
     assert.deepEqual(await page.locator('.sm-zoom .callout-title-inner').allTextContents(),['Judas 3–4','Psalm 77:11, 14']);
     assert.deepEqual(await page.locator('.sm-verse-text').allTextContents(),['Drei\nFortsetzung','Vier','Elf','Vierzehn']);
+    assert.equal(await page.locator('.sm-verse-rule').count(),1);
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       window.fixture='<div style="height:300px"><strong>Einleitung</strong></div>'+card('bibel','Psalm 77#11-14');

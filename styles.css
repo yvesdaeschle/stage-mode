@@ -1022,6 +1022,15 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 }
 .stage-mode-overlay .sm-reader .sm-zoom { cursor:zoom-out; }
 .stage-mode-overlay .sm-verse-row { display:flex; gap:.4em; margin-top:.4em; }
+.stage-mode-overlay .sm-verse-rule {
+  height:0;
+  border:0;
+  border-top:1px dashed color-mix(in srgb, var(--sm-ink) 24%, transparent);
+  margin:.75em 0 .6em 1.25em;
+}
+.stage-mode-overlay .sm-bible .bsc-embed-rule {
+  border-top-color:color-mix(in srgb, var(--sm-ink) 24%, transparent);
+}
 .stage-mode-overlay .sm-verse-text { min-width:0; flex:1; }
 .stage-mode-overlay .sm-verse-text > p:first-child { margin-top:0; }
 .stage-mode-overlay .sm-vnum { color:var(--sm-accent); font:bold .75em/1.8 sans-serif; }
