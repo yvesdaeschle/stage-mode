@@ -82,38 +82,28 @@ elif test -f fail; then echo 'failed'; else echo 'Reloaded: stage-mode'; fi
     watcher.kill();
     watcher = undefined;
     await sleep(250);
-    // A missing or stale Obsidian CLI must not block installation; reload through the Obsidian URI instead.
+    // A missing or stale Obsidian CLI must not block installation; report manual reload instead.
     const bin = path('bin');
     mkdirSync(bin);
-    const opened = path('opened');
-    const record = `#!/bin/sh\nprintf '%s' "$1" > '${opened}'\n`;
-    for (const name of ['open','xdg-open'])
-      writeFileSync(path('bin',name),record,{mode:0o755});
-    const psRunning = path('bin/ps');
-    writeFileSync(psRunning,'#!/bin/sh\necho /Applications/Obsidian.app/Contents/MacOS/Obsidian\n',{mode:0o755});
     const deadCli = path('dead-cli');
     writeFileSync(deadCli,`#!/bin/sh
 echo 'The CLI is unable to find Obsidian. Please make sure Obsidian is running and try again.' >&2
 exit 1
 `,{mode:0o755});
     const env = {PATH:bin+':'+process.env.PATH};
-    writeFileSync(path('styles.css'),'/* uri */');
+    writeFileSync(path('styles.css'),'/* manual-1 */');
     delete config.reload;
     config.cli = deadCli;
     save();
-    const uriResult = runWith(env,'deploy','--vault','Second');
-    assert.equal(uriResult.status,0,uriResult.stderr);
-    assert.equal(read('Second'),'/* uri */');
-    assert.equal(readFileSync(opened,'utf8'),'obsidian://stage-mode-reload?vault=Second');
-    assert.match(uriResult.stderr,/Obsidian CLI unavailable/);
-    // If Obsidian is not running, still install and tell the user to reload manually.
-    rmSync(opened,{force:true});
-    writeFileSync(psRunning,'#!/bin/sh\necho \n',{mode:0o755});
-    writeFileSync(path('styles.css'),'/* manual */');
+    const fallbackResult = runWith(env,'deploy','--vault','Second');
+    assert.equal(fallbackResult.status,0,fallbackResult.stderr);
+    assert.equal(read('Second'),'/* manual-1 */');
+    assert.match(fallbackResult.stderr,/Could not contact Obsidian/);
+    assert.match(fallbackResult.stdout,/reload manually/);
+    writeFileSync(path('styles.css'),'/* manual-2 */');
     const manualResult = runWith(env,'update');
     assert.equal(manualResult.status,0,manualResult.stderr);
-    assert.equal(read('First'),'/* manual */');
-    assert.equal(existsSync(opened),false);
+    assert.equal(read('First'),'/* manual-2 */');
     assert.match(manualResult.stdout,/reload manually/);
   }
   // A failed package must leave the previous installer and all backups intact.

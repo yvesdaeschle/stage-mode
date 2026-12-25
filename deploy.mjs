@@ -46,29 +46,6 @@ const cliState = () => {
     return { available:false, active:false, error:errorText(error) };
   }
 };
-const obsidianRunning = () => {
-  try {
-    if (process.platform === 'win32') {
-      return /\bobsidian\.exe\b/i.test(execFileSync('tasklist',{encoding:'utf8',timeout:5000}));
-    }
-    const out = execFileSync('ps',['-A','-o','comm='],{encoding:'utf8',timeout:5000});
-    return out.split(/\r?\n/).some(line => /(?:^|\/)obsidian$/i.test(line.trim()));
-  } catch {
-    return false;
-  }
-};
-const reloadViaUri = () => {
-  if (!obsidianRunning()) return false;
-  try {
-    const url = `obsidian://stage-mode-reload?vault=${encodeURIComponent(name)}`;
-    const command = config.open || (process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open');
-    const params = process.platform === 'win32' && !config.open ? ['/c','start','',url] : [url];
-    execFileSync(command, params, {stdio:'ignore',timeout:10000});
-    return true;
-  } catch {
-    return false;
-  }
-};
 const run = (...args) => execFileSync(process.execPath, args, {stdio:'inherit'});
 async function readFiles(dir) {
   const values = {};
@@ -153,7 +130,7 @@ async function update() {
         reloadMode = 'cli';
       } else {
         cliWarning = state.error;
-        reloadMode = reloadViaUri() ? 'uri' : 'manual';
+        reloadMode = 'manual';
       }
     }
   } catch (error) {
@@ -173,13 +150,11 @@ async function update() {
     }
     throw error;
   }
-  if (reloadMode === 'uri') {
-    console.warn('Obsidian CLI unavailable (' + cliWarning + '). Requested reload through Obsidian (deferred if a talk is running); restart Obsidian once if the plugin stays unchanged.');
-  } else if (reloadMode === 'manual' && reload) {
+  if (reloadMode === 'manual' && reload) {
     console.warn('Could not contact Obsidian' + (cliWarning ? ' (' + cliWarning + ')' : '') + '. Reload the plugin manually or restart Obsidian.');
   }
   console.log('Stage Mode',version,'→',target,
-    reloadMode === 'cli' ? '(reloaded)' : reloadMode === 'uri' ? '(reload requested)' : '(reload manually)');
+    reloadMode === 'cli' ? '(reloaded)' : '(reload manually)');
   return true;
 }
 if (automatic) {

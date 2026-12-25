@@ -1,12 +1,16 @@
 import { scriptureLoader } from './scripture';
-import { pauseSync } from './sync';
 import { cards, setBibleZoom } from './cards';
-import { ClockMode, clockLabels, keys, options, Options, StageSettings, switches } from './options';
+import { messages } from './i18n';
+import { ClockMode, clockLabels, keys, options, Options, StageSettings, switchLabel } from './options';
 import { App, Component, MarkdownRenderer, MarkdownView, Modal, Notice, Platform, Plugin, Scope, setIcon, TFile } from 'obsidian';
 import { Block, blocks, measure, Mode, paginate, sections } from './pages';
 import { button, setupMenu } from './preferences';
 import { keepAwake, timer, TimerState } from './session';
 import { normalizeNoteValue, noteDefs, replaceNoteBody } from './inputs';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
 
 interface Resume {
   key?: string;
@@ -22,25 +26,28 @@ export default class StageMode extends Plugin {
   private recent = new Map<TFile, { state: Resume, expiry: number }>();
 
   async onload() {
-    const prefs = options(await this.loadData());
+    const savedData: unknown = await this.loadData();
+    const prefs = options(isRecord(savedData) ? savedData : null);
     this.addSettingTab(new StageSettings(this.app, this, prefs, () => {
       return this.saveData(prefs);
     }));
     const open = () => {
       if (this.stage) return;
+      const t = messages();
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view?.file) {
-        new Notice('Öffne zuerst eine Markdown-Notiz.');
+        new Notice(t.openNoteFirst);
         return;
       }
       const file = view.file;
       const saved = this.recent.get(file);
       if (saved) {
-        clearTimeout(saved.expiry);
+        window.clearTimeout(saved.expiry);
         this.recent.delete(file);
       }
-      const local = this.app.metadataCache.getFileCache(file)?.frontmatter?.stage;
-      const config = options(local && typeof local === 'object' ? local : null, prefs);
+      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      const local: unknown = frontmatter?.stage;
+      const config = options(isRecord(local) ? local : null, prefs);
       // Retain session overrides only while the underlying setting stays unchanged.
       const prior = saved?.state;
       const session = { ...config };
@@ -49,11 +56,10 @@ export default class StageMode extends Plugin {
           if (config[key] === prior.baseline[key]) (session as Record<string, unknown>)[key] = prior.prefs[key];
         }
       }
-      session.pauseSync = prefs.pauseSync;
       this.stage = new Stage(this.app, file, view.editor.getValue(),
         view.containerEl.ownerDocument, saved?.state, session, state => {
           if (state) {
-            const expiry = setTimeout(() => this.recent.delete(file), 5 * 60_000);
+            const expiry = window.setTimeout(() => this.recent.delete(file), 5 * 60_000);
             this.recent.set(file, { state: { ...state, baseline: config }, expiry });
           }
           this.close();
@@ -64,37 +70,8 @@ export default class StageMode extends Plugin {
         throw error;
       }
     };
-    this.addCommand({ id: 'open', name: 'Stage Mode öffnen', callback: open });
-    this.addRibbonIcon('presentation', 'Stage Mode öffnen', open);
-    if (typeof this.registerObsidianProtocolHandler === 'function') {
-      let lastReload = 0;
-      this.registerObsidianProtocolHandler('stage-mode-reload', () => {
-        // Rate-limit: a link in a note or web page must not repeatedly reload the plugin.
-        const now = Date.now();
-        if (now - lastReload < 10_000) return;
-        lastReload = now;
-        if (this.stage) {
-          new Notice('Stage Mode läuft noch. Bitte zuerst beenden.');
-          return;
-        }
-        const plugins = (this.app as unknown as { plugins?: {
-          disablePlugin?: (id: string, save?: boolean) => Promise<void>;
-          enablePlugin?: (id: string, save?: boolean) => Promise<boolean>;
-        } }).plugins;
-        if (typeof plugins?.disablePlugin !== 'function' || typeof plugins.enablePlugin !== 'function') {
-          new Notice('Stage Mode konnte nicht neu geladen werden. Bitte Plugin manuell neu laden.');
-          return;
-        }
-        const disable = plugins.disablePlugin.bind(plugins);
-        const enable = plugins.enablePlugin.bind(plugins);
-        window.setTimeout(() => {
-          void (async () => {
-            await disable('stage-mode', false);
-            await enable('stage-mode', false);
-          })();
-        }, 0);
-      });
-    }
+    this.addCommand({ id: 'open', name: messages().commandOpen, callback: open });
+    this.addRibbonIcon('presentation', messages().ribbonOpen, open);
   }
 
   private close() {
@@ -104,7 +81,7 @@ export default class StageMode extends Plugin {
 
   onunload() {
     this.close();
-    for (const saved of this.recent.values()) clearTimeout(saved.expiry);
+    for (const saved of this.recent.values()) window.clearTimeout(saved.expiry);
     this.recent.clear();
   }
 }
@@ -112,22 +89,22 @@ export default class StageMode extends Plugin {
 class Stage extends Component {
   private win = this.doc.defaultView!;
   private prior = this.doc.activeElement as HTMLElement | null;
-  private root = this.doc.body.createDiv('stage-mode-overlay');
-  private header = this.root.createEl('header');
-  private aa = button(this.header, 'Aa', () => this.locked && this.prefs.appearance ? this.lock(false) : this.panel(this.menu));
-  private clock = button(this.header, '', () => {});
-  private counter = button(this.header, '…', () => this.panel(this.drawer));
+  private root!: HTMLElement;
+  private header!: HTMLElement;
+  private aa!: HTMLButtonElement;
+  private clock!: HTMLButtonElement;
+  private counter!: HTMLButtonElement;
   private locked = false;
   private lockButton!: HTMLButtonElement;
   private watch!: ReturnType<typeof timer>;
-  private frame = this.root.createDiv('sm-frame');
-  private prev = button(this.frame, '‹', () => this.step(-1));
-  private next = button(this.frame, '›', () => this.step(1));
-  private zen = this.root.createDiv('sm-zen');
-  private preview = this.root.createDiv('sm-preview');
-  private progress = this.root.createDiv('sm-progress');
-  private menu = this.root.createDiv('sm-menu');
-  private drawer = this.root.createDiv('sm-drawer');
+  private frame!: HTMLElement;
+  private prev!: HTMLButtonElement;
+  private next!: HTMLButtonElement;
+  private zen!: HTMLElement;
+  private preview!: HTMLElement;
+  private progress!: HTMLElement;
+  private menu!: HTMLElement;
+  private drawer!: HTMLElement;
   private active?: HTMLElement;
   private hideId = 0;
   private confirmId = 0;
@@ -163,6 +140,30 @@ class Stage extends Component {
     private close: (state?: Resume) => void) { super(); }
 
   onload() {
+    const t = messages();
+    this.root = this.doc.body.createDiv('stage-mode-overlay');
+    this.register(() => {
+      for (const id of [this.hideId, this.confirmId, this.resizeId, ...this.noteTimers.values()]) this.win.clearTimeout(id);
+      this.noteTimers.clear();
+      this.dismissUnsavedDialog();
+      void this.flushNotes();
+      this.rendering = undefined;
+      this.root.remove();
+      this.prior?.focus?.({ preventScroll: true });
+    });
+    this.header = this.root.createEl('header');
+    this.aa = button(this.header, 'Aa', () => this.locked && this.prefs.appearance ? this.lock(false) : this.panel(this.menu));
+    this.clock = button(this.header, '', () => {});
+    this.counter = button(this.header, '…', () => this.panel(this.drawer));
+    this.frame = this.root.createDiv('sm-frame');
+    this.prev = button(this.frame, '‹', () => this.step(-1));
+    this.next = button(this.frame, '›', () => this.step(1));
+    this.zen = this.root.createDiv('sm-zen');
+    this.preview = this.root.createDiv('sm-preview');
+    this.progress = this.root.createDiv('sm-progress');
+    this.menu = this.root.createDiv('sm-menu');
+    this.drawer = this.root.createDiv('sm-drawer');
+
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter;
     this.registerDomEvent(this.win, 'pagehide', () => {
       if (Array.from(this.noteValues.keys()).some(id => this.noteDirty(id)))
@@ -174,7 +175,8 @@ class Stage extends Component {
     this.preview.hidden = true;
     this.menu.hidden = this.drawer.hidden = true;
     this.idle();
-    const rawDuration = typeof fm?.duration === 'string' ? fm.duration.trim().replace(',', '.') : fm?.duration;
+    const durationValue: unknown = fm?.duration;
+    const rawDuration = typeof durationValue === 'string' ? durationValue.trim().replace(',', '.') : durationValue;
     const seconds = (typeof rawDuration === 'string' && rawDuration !== '') || typeof rawDuration === 'number' ?
       Math.round(Number(rawDuration) * 60) : NaN;
     const duration = Number.isFinite(seconds) && seconds >= 0 ? seconds : 0;
@@ -184,27 +186,28 @@ class Stage extends Component {
     this.next.classList.add('sm-right');
     // Visually hidden text names the buttons without an aria-label, whose hover
     // tooltip Obsidian would show (and strand when elements are removed).
-    this.prev.createSpan({ cls: 'sm-sr-only', text: 'Vorherige Seite' });
-    this.next.createSpan({ cls: 'sm-sr-only', text: 'Nächste Seite' });
+    this.prev.createSpan({ cls: 'sm-sr-only', text: t.prevPage });
+    this.next.createSpan({ cls: 'sm-sr-only', text: t.nextPage });
     this.clock.classList.add('sm-clock');
     this.watch = timer(this, this.clock, duration, this.resume?.timer,
       () => this.locked && this.prefs.reset, () => {}, this.prefs.warning, this.prefs.clock);
     if (this.prefs.awake) keepAwake(this, this.doc);
-    button(this.zen, 'Gliederung', () => this.panel(this.drawer));
+    button(this.zen, t.outline, () => this.panel(this.drawer));
     const exit = button(this.zen, '', () => this.requestExit());
-    const exitLabel = exit.createSpan({ cls: 'sm-exit-label', text: 'Beenden' });
+    const exitLabel = exit.createSpan({ cls: 'sm-exit-label', text: t.exit });
+    exitLabel.dataset.confirm = t.exitConfirm;
     this.cancelExit = () => {
       this.win.clearTimeout(this.confirmId);
       this.confirmId = 0;
       exit.classList.remove('is-confirming');
-      exitLabel.textContent = 'Beenden';
+      exitLabel.textContent = t.exit;
     };
     this.requestExit = () => {
       if (this.unsavedDialog) return this.dismissUnsavedDialog();
       if (this.editingNote) return this.closeNoteEditor();
       if (this.closeReader) return this.closeReader();
       if (this.locked && this.prefs.exit) {
-        new Notice(this.prefs.appearance ? 'Zuerst oben links entsperren.' : 'Zuerst im Aa-Menü entsperren.');
+        new Notice(this.prefs.appearance ? t.unlockTopLeft : t.unlockInMenu);
         return;
       }
       if (this.confirmId && !this.zen.hidden) {
@@ -220,7 +223,7 @@ class Stage extends Component {
       this.zen.hidden = false;
       this.idle();
       exit.classList.add('is-confirming');
-      exitLabel.textContent = 'Beenden?';
+      exitLabel.textContent = t.exitConfirm;
       this.confirmId = this.win.setTimeout(this.cancelExit, 3000);
     };
     const icons = ['list', 'log-out'];
@@ -228,15 +231,6 @@ class Stage extends Component {
       const icon = this.doc.createElement('span');
       setIcon(icon, icons[i]);
       item.prepend(icon);
-    });
-    this.register(() => {
-      for (const id of [this.hideId, this.confirmId, this.resizeId, ...this.noteTimers.values()]) this.win.clearTimeout(id);
-      this.noteTimers.clear();
-      this.dismissUnsavedDialog();
-      void this.flushNotes();
-      this.rendering = undefined;
-      this.root.remove();
-      this.prior?.focus?.({ preventScroll: true });
     });
     this.mode = setupMenu(this.root, this.menu, fm?.breaks, (mode, rerender, relayout) => {
       this.mode = mode;
@@ -247,81 +241,50 @@ class Stage extends Component {
     this.tools();
     this.lock(this.prefs.lock);
     if (Platform.isMobile) {
-      const stage = this;
+      const root = this.root;
+      const requestExit = () => this.requestExit();
       let closing = false;
       const modal = new class extends Modal {
         onOpen() {
           this.containerEl.addClass('stage-mode-modal');
-          this.containerEl.append(stage.root);
+          this.containerEl.append(root);
         }
         close() {
           if (closing) super.close();
-          else stage.requestExit();
+          else requestExit();
         }
       }(this.app);
       this.register(() => { closing = true; modal.close(); });
       modal.open();
       this.root.focus();
-      this.hideNavigation();
     }
     this.inputs();
-    if (this.prefs.pauseSync) pauseSync(this.app, this);
     void this.render();
   }
 
-  private hideNavigation() {
-    // Obsidian's internal scroll-to-fullscreen hook also updates native iOS bars.
-    const nav = (this.app as App & {
-      mobileNavbar?: { hideNavigation(): void; restoreNavigation(): void };
-    }).mobileNavbar;
-    if (!Platform.isPhone || typeof nav?.hideNavigation !== 'function' ||
-        typeof nav.restoreNavigation !== 'function') return;
-
-    const body = this.doc.body;
-    const hidden = () => body.classList.contains('is-hidden-nav');
-    const wasHidden = hidden();
-    if (!wasHidden) nav.hideNavigation();
-    if (!hidden()) return;
-
-    // Block Obsidian from briefly showing native iOS bars before the observer can re-hide them.
-    const hadOwn = Object.prototype.hasOwnProperty.call(nav, 'restoreNavigation');
-    const originalRestore = nav.restoreNavigation;
-    nav.restoreNavigation = () => {};
-
-    // Fallback if Obsidian toggles the class directly without calling restoreNavigation().
-    const observer = new MutationObserver(() => {
-      if (!hidden()) nav.hideNavigation();
-    });
-    observer.observe(body, { attributes: true, attributeFilter: ['class'] });
-    this.register(() => {
-      observer.disconnect();
-      if (hadOwn) nav.restoreNavigation = originalRestore;
-      else delete (nav as Partial<typeof nav>).restoreNavigation;
-      if (!wasHidden) nav.restoreNavigation();
-    });
-  }
-
   private tools() {
+    const t = messages();
     const row = (label: string) => {
       this.menu.createDiv({cls:'sm-label', text:label});
       return this.menu.createDiv('sm-actions');
     };
-    const actions = row('Vortrag');
-    this.lockButton = button(actions, 'Sperren', () => { this.panel(); this.lock(!this.locked); });
+    const actions = row(t.presentation);
+    this.lockButton = button(actions, t.lock, () => { this.panel(); this.lock(!this.locked); });
     const details = this.menu.createEl('details');
-    details.createEl('summary', {text:'Optionen für diese Sitzung'});
+    details.createEl('summary', {text:t.sessionOptions});
+    const labels = clockLabels();
     for (const key of keys) {
-      if (['lock','awake','pauseSync'].includes(key)) continue;
+      if (['lock','awake'].includes(key)) continue;
       if (key === 'clock') {
         const row = details.createDiv('sm-clock-row');
-        const label = row.createSpan({cls:'sm-clock-label', text:switches.clock[0]});
+        const label = row.createSpan({cls:'sm-clock-label', text:switchLabel('clock')[0]});
         label.id = 'sm-clock-mode-label';
         const group = row.createDiv('sm-clock-modes');
         group.setAttribute('role', 'group');
         group.setAttribute('aria-labelledby', label.id);
         const sync = () => modes.forEach(([mode, item]) => item.setAttribute('aria-pressed', String(this.prefs.clock === mode)));
         const modes = (['timer', 'time', 'off'] as ClockMode[]).map(mode => {
-          const item = button(group, clockLabels[mode], () => {
+          const item = button(group, labels[mode], () => {
             this.prefs.clock = mode;
             sync();
             this.applyClock();
@@ -331,7 +294,7 @@ class Stage extends Component {
         sync();
         continue;
       }
-      const item = button(details, switches[key][0], () => {
+      const item = button(details, switchLabel(key)[0], () => {
         this.prefs[key] = !this.prefs[key];
         item.setAttribute('aria-pressed', String(this.prefs[key]));
         if (key === 'appearance' || key === 'reset' || key === 'exit') {
@@ -347,6 +310,8 @@ class Stage extends Component {
         if (['autoBible','cues','notes'].includes(key)) void this.render();
         else this.layout();
       });
+      item.dataset.on = t.on;
+      item.dataset.off = t.off;
       item.setAttribute('aria-pressed', String(this.prefs[key]));
     }
   }
@@ -360,9 +325,10 @@ class Stage extends Component {
   }
 
   private lock(on: boolean) {
+    const t = messages();
     this.locked = on;
     this.cancelExit();
-    this.lockButton.textContent = on ? 'Entsperren' : 'Sperren';
+    this.lockButton.textContent = on ? t.unlock : t.lock;
     const protectedMenu = on && this.prefs.appearance;
     this.aa.empty();
     if (protectedMenu) setIcon(this.aa, 'lock');
@@ -372,7 +338,7 @@ class Stage extends Component {
     }
     // Hidden text names the button instead of an aria-label (hover tooltip).
     this.aa.createSpan({ cls: 'sm-sr-only',
-      text: protectedMenu ? 'Vortrag entsperren' : 'Darstellung und Vortrag' });
+      text: protectedMenu ? t.unlockTalk : t.displayAndTalk });
     this.aa.removeAttribute('aria-label');
     this.clock.removeAttribute('title');
     this.syncExitButton();
@@ -380,8 +346,9 @@ class Stage extends Component {
 
   private syncExitButton() {
     if (!this.exitButton) return;
+    const t = messages();
     const locked = this.locked && this.prefs.exit;
-    this.exitButton.textContent = locked ? 'Beenden (gesperrt)' : 'Beenden …';
+    this.exitButton.textContent = locked ? t.exitLocked : t.exitPrompt;
     this.exitButton.classList.toggle('is-locked', locked);
   }
 
@@ -413,8 +380,7 @@ class Stage extends Component {
     const owner = this.rendering = this.addChild(new Component());
     this.prev.disabled = this.next.disabled = true;
     this.groups = undefined;
-    const el = this.content = this.frame.createDiv('markdown-rendered markdown-preview-view stage-mode-content');
-    el.style.visibility = 'hidden';
+    const el = this.content = this.frame.createDiv('markdown-rendered markdown-preview-view stage-mode-content sm-measuring');
     owner.register(() => el.remove());
     try {
       const loadScripture = scriptureLoader(this.app, this.file.path, owner);
@@ -454,7 +420,7 @@ class Stage extends Component {
     } catch (error) {
       if (owner !== this.rendering) return;
       console.error(error);
-      new Notice('Stage Mode konnte die Notiz nicht rendern.');
+      new Notice(messages().renderFailed);
       this.close();
     }
   }
@@ -550,7 +516,7 @@ class Stage extends Component {
       .replace(/==([^=]+)==/g, '$1')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/\*([^*\n]+)\*/g, '$1')
-      .trim() || 'Notizen';
+      .trim() || messages().notesDefaultLabel;
   }
 
   private growNote(area: HTMLTextAreaElement) {
@@ -558,7 +524,7 @@ class Stage extends Component {
     const popup = area.closest<HTMLElement>('.sm-note-popup');
     const bounds = this.notePopupBounds(0, 0);
     const ceiling = Math.max(110, bounds.bottomLimit - bounds.minY - 8);
-    if (popup) popup.style.maxHeight = ceiling + 'px';
+    if (popup) popup.setCssProps({ 'max-height': ceiling + 'px' });
     let overhead = 112;
     if (popup) {
       const headEl = popup.querySelector<HTMLElement>('.sm-note-head');
@@ -580,8 +546,8 @@ class Stage extends Component {
         + (parseFloat(areaStyle.marginTop) || 0) + (parseFloat(areaStyle.marginBottom) || 0);
     }
     const max = Math.max(36, Math.floor(ceiling - overhead));
-    area.style.height = 'auto';
-    area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
+    area.setCssProps({ height: '' });
+    area.setCssProps({ height: Math.min(area.scrollHeight + 2, max) + 'px' });
   }
 
   private notePopupBounds(width: number, height: number) {
@@ -613,9 +579,8 @@ class Stage extends Component {
     const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
     const left = clamp(saved ? saved.left : rect.left, bounds.minX, bounds.maxX);
     const top = clamp(saved ? saved.top : rect.top, bounds.minY, bounds.maxY);
-    if (popup.style.left !== left + 'px') popup.style.left = left + 'px';
-    if (popup.style.top !== top + 'px') popup.style.top = top + 'px';
-    if (popup.style.transform !== 'none') popup.style.transform = 'none';
+    popup.classList.add('is-placed');
+    popup.setCssProps({ left: left + 'px', top: top + 'px' });
     this.notePopupPosition = { left, top };
   }
 
@@ -654,7 +619,7 @@ class Stage extends Component {
     input.setAttribute('aria-labelledby', title.id);
     popup.append(input);
     const actions = popup.createDiv('sm-note-actions');
-    button(actions, 'Fertig', () => this.closeNoteEditor()).classList.add('sm-note-done');
+    button(actions, messages().done, () => this.closeNoteEditor()).classList.add('sm-note-done');
 
     this.notePopup = layer;
     this.notePopupInput = input;
@@ -717,9 +682,8 @@ class Stage extends Component {
         const bounds = this.notePopupBounds(current.width, current.height);
         const left = Math.min(Math.max(startLeft + ev.clientX - startX, bounds.minX), bounds.maxX);
         const top = Math.min(Math.max(startTop + ev.clientY - startY, bounds.minY), bounds.maxY);
-        popup.style.left = left + 'px';
-        popup.style.top = top + 'px';
-        popup.style.transform = 'none';
+        popup.classList.add('is-placed');
+        popup.setCssProps({ left: left + 'px', top: top + 'px' });
         this.notePopupPosition = { left, top };
       };
       const end = (ev: PointerEvent) => {
@@ -798,9 +762,10 @@ class Stage extends Component {
     const key = height + ',' + top;
     if (key !== this.viewportKey) {
       this.viewportKey = key;
-      const style = this.root.style;
-      style.setProperty('--sm-vv-height', `${height}px`);
-      style.setProperty('--sm-vv-top', `${top}px`);
+      this.root.setCssProps({
+        '--sm-vv-height': `${height}px`,
+        '--sm-vv-top': `${top}px`,
+      });
     }
     // On touch layouts the measured inset alone misses iOS (its visual viewport
     // barely changes), so an open note popup counts as keyboard-open there too.
@@ -903,7 +868,7 @@ class Stage extends Component {
       box.setAttribute('aria-labelledby', title.id);
       const status = this.doc.createElement('span');
       status.className = 'sm-note-status';
-      if (this.noteConflicts.has(id)) status.textContent = 'Nicht gespeichert – außerhalb geändert';
+      if (this.noteConflicts.has(id)) status.textContent = messages().notSavedConflict;
       else if (normalizeNoteValue(this.noteValues.get(id) ?? '') !== this.noteSaved.get(id)) status.textContent = '…';
       head.append(icon, title, status);
       box.append(head);
@@ -968,19 +933,19 @@ class Stage extends Component {
       });
     } catch (error) {
       console.error(error);
-      this.setNoteStatus(id, 'Speichern fehlgeschlagen');
+      this.setNoteStatus(id, messages().saveFailed);
       return;
     }
     if (outcome === 'saved') {
       this.noteSaved.set(id, value);
       if (normalizeNoteValue(this.noteValues.get(id) ?? '') !== value) this.scheduleNote(id);
-      else this.setNoteStatus(id, 'Gespeichert');
+      else this.setNoteStatus(id, messages().saved);
       return;
     }
+    const t = messages();
     this.noteConflicts.add(id);
-    this.setNoteStatus(id, outcome === 'missing' ?
-      'Nicht gespeichert – Box nicht gefunden' : 'Nicht gespeichert – außerhalb geändert');
-    new Notice(`Stage Mode: Die Notizbox „${this.noteLabels.get(id) ?? id}“ wird nicht gespeichert, weil die Datei anderswo geändert wurde.`);
+    this.setNoteStatus(id, outcome === 'missing' ? t.notSavedMissing : t.notSavedConflict);
+    new Notice(t.noteConflictNotice(this.noteLabels.get(id) ?? id));
   }
 
   private noteDirty(id: string): boolean {
@@ -1011,19 +976,18 @@ class Stage extends Component {
     const dialog = layer.createDiv('sm-unsaved-dialog');
     dialog.setAttribute('role', 'alertdialog');
     dialog.setAttribute('aria-modal', 'true');
-    const title = dialog.createDiv({ cls: 'sm-unsaved-title', text: 'Nicht gespeicherte Notizen' });
+    const t = messages();
+    const title = dialog.createDiv({ cls: 'sm-unsaved-title', text: t.unsavedTitle });
     title.id = 'sm-unsaved-title';
     dialog.setAttribute('aria-labelledby', title.id);
-    const names = ids.map(id => `„${this.noteLabels.get(id) ?? id}“`).join(', ');
+    const names = ids.map(id => `"${this.noteLabels.get(id) ?? id}"`).join(', ');
     const hasConflict = ids.some(id => this.noteConflicts.has(id));
     dialog.createEl('p', {
       cls: 'sm-unsaved-text',
-      text: hasConflict
-        ? `${names} wurde außerhalb geändert oder konnte nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`
-        : `${names} konnte nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`
+      text: hasConflict ? t.unsavedConflictText(names) : t.unsavedFailedText(names)
     });
     const actions = dialog.createDiv('sm-unsaved-actions');
-    const copy = button(actions, 'Text kopieren', () => {
+    const copy = button(actions, t.copyText, () => {
       const text = ids.map(id => {
         const label = this.noteLabels.get(id) ?? id;
         return `${label}:\n${this.noteValues.get(id) ?? ''}`;
@@ -1031,15 +995,15 @@ class Stage extends Component {
       const clip = this.win.navigator?.clipboard;
       if (clip?.writeText) {
         void clip.writeText(text).then(
-          () => new Notice('Notiztext kopiert.'),
-          () => new Notice('Kopieren nicht möglich. Bitte Text manuell markieren.')
+          () => new Notice(t.noteCopied),
+          () => new Notice(t.copyFailed)
         );
       } else {
-        new Notice('Zwischenablage nicht verfügbar. Bitte Text manuell markieren.');
+        new Notice(t.clipboardUnavailable);
       }
     });
-    const back = button(actions, 'Zurück', () => this.dismissUnsavedDialog());
-    const discard = button(actions, 'Trotzdem beenden', () => {
+    const back = button(actions, t.back, () => this.dismissUnsavedDialog());
+    const discard = button(actions, t.discardExit, () => {
       this.dismissUnsavedDialog();
       this.close(state);
     });
@@ -1078,7 +1042,7 @@ class Stage extends Component {
     const hadPages = this.pages.length > 0;
     const ratio = this.index / Math.max(1, this.pages.length - 1);
     const el = this.content;
-    el.style.visibility = 'hidden';
+    el.classList.add('sm-measuring');
     el.scrollTop = 0;
     for (const group of this.groups) for (const node of group) node.classList.remove('sm-off');
     this.root.classList.toggle('sm-highlight', this.prefs.highlight);
@@ -1091,9 +1055,10 @@ class Stage extends Component {
     const all = this.pages.flat();
     const anchor = (old && all.find(b => b.el === old.el)) ?? all.find(b => b.key === key);
     for (const group of this.groups) for (const node of group) node.classList.add('sm-off');
+    const t = messages();
     this.drawer.empty();
     let parent = '';
-    const heading = this.drawer.createDiv({ cls: 'sm-label', text: 'Gliederung' });
+    this.drawer.createDiv({ cls: 'sm-label', text: t.outline });
     this.pages.forEach((page, i) => {
       const title = page.find(b => b.heading)?.el.textContent;
       const prefix = parent && !page.some(b => b.heading === 1 || b.heading === 2) ? parent + ' · ' : '';
@@ -1106,7 +1071,7 @@ class Stage extends Component {
       entry.createSpan({ text: String(i + 1) });
       entry.createSpan({ text: prefix + (excerpt || '—') });
     });
-    this.exitButton = button(this.drawer, 'Beenden …', () => {
+    this.exitButton = button(this.drawer, t.exitPrompt, () => {
       this.panel();
       this.requestExit();
     });
@@ -1120,7 +1085,7 @@ class Stage extends Component {
       el.scrollTop += anchor.el.getBoundingClientRect().top - el.getBoundingClientRect().top + saved.scroll;
       this.updateScroll();
     }
-    el.style.visibility = '';
+    el.classList.remove('sm-measuring');
   }
 
   private excerpt(block: Block) {
@@ -1145,10 +1110,18 @@ class Stage extends Component {
     const reading = this.prefs.biblePreview && next?.map(({el}) =>
       el.matches('.sm-reading') ? el : el.querySelector('.sm-reading')).find(Boolean);
     const label = reading && (reading.querySelector('.callout-title-inner') ?? reading.querySelector('.callout-title'))?.textContent?.trim();
-    this.preview.textContent = label ? 'Als Nächstes · 📖 ' + (/^lies\s/i.test(label) ? label : 'Lies ' + label)
-      : this.prefs.preview && next?.[0] ? this.excerpt(next[0]).split('\n')[0] : '';
+    const t = messages();
+    this.preview.empty();
+    if (label) {
+      this.preview.createSpan({ text: t.upNext + ' · ' });
+      const icon = this.preview.createSpan({ cls: 'sm-preview-icon', attr: { 'aria-hidden': 'true' } });
+      setIcon(icon, 'book-open');
+      this.preview.createSpan({ text: ' ' + (/^(?:lies|read)\s/i.test(label) ? label : t.readWord + label) });
+    } else if (this.prefs.preview && next?.[0]) {
+      this.preview.textContent = this.excerpt(next[0]).split('\n')[0];
+    }
     this.counter.textContent = (i + 1) + ' / ' + this.pages.length;
-    this.progress.style.setProperty('--sm-complete', (100 * (i + 1) / this.pages.length) + '%');
+    this.progress.setCssProps({ '--sm-complete': (100 * (i + 1) / this.pages.length) + '%' });
     this.updateScroll();
     this.drawer.querySelector('[aria-current]')?.removeAttribute('aria-current');
     this.drawer.children[i + 1]?.setAttribute('aria-current', 'page');
@@ -1250,7 +1223,7 @@ class Stage extends Component {
     const scope = new Scope(this.app.scope);
     scope.register(null, null, e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.view && e.view !== this.win)) return;
-      if (e.isComposing || (e as KeyboardEvent & { keyCode?: number }).keyCode === 229) return;
+      if (e.isComposing || e.key === 'Process') return;
       if (this.unsavedDialog) {
         if (e.key === 'Escape' && !e.repeat) { this.dismissUnsavedDialog(); return false; }
         if (['Home','End',' ','PageUp','PageDown','ArrowLeft','ArrowRight'].includes(e.key)) return false;

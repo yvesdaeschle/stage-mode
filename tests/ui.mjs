@@ -9,6 +9,9 @@ function setup() {
     const node = document.createElement(name);
     node.className = typeof opts === 'string' ? opts : opts.cls || '';
     node.textContent = opts.text || '';
+    if (opts && typeof opts === 'object' && opts.attr) {
+      for (const [k,v] of Object.entries(opts.attr)) node.setAttribute(k, String(v));
+    }
     this.append(node);
     return node;
   };
@@ -16,6 +19,9 @@ function setup() {
   proto.createDiv = function(opts){return this.createEl('div',opts)};
   proto.empty = function(){this.replaceChildren()};
   proto.addClass = function(c){this.classList.add(c)};
+  proto.setCssProps = function(props){
+    for (const [k,v] of Object.entries(props)) this.style.setProperty(k, v);
+  };
   class Component {
     cleanup=[];
     load(){this.onload?.()}
@@ -30,11 +36,12 @@ function setup() {
       workspace:{getActiveViewOfType:()=>({file:{path:'Talk.md'},containerEl:document.body,editor:{getValue:()=>'Test'}})},
       keymap:{pushScope(s){window.stageScope=s},popScope(){}}};
     loadData(){return {history:true,preview:true,practice:true,plan:true,outline:true,view:'Disposition'}}
-    addCommand(c){window.openStage=c.callback}
+    saveData(data){this.savedData=data;return Promise.resolve()}
+    addCommand(c){window.lastCommand=c;window.openStage=c.callback}
     addSettingTab(tab){this.settings=tab}
     addRibbonIcon(){}
-    registerObsidianProtocolHandler(action,handler){(window.protocol??={})[action]=handler}
   }
+  window.obsidianLang = 'de';
   window.platform = {isMobile:false,isPhone:false};
   class Modal {
     containerEl = document.body.createDiv('modal-container');
@@ -42,6 +49,7 @@ function setup() {
     close(){this.containerEl.remove()}
   }
   window.require = () => ({Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{},Notice:class{},
+    getLanguage:()=>window.obsidianLang,
     Scope:class{constructor(){this.callbacks=[]}register(a,b,f){this.callbacks.push(f)}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
     MarkdownRenderer:{render:(_,__,el)=>{
       if(el.matches('.sm-verse-text')) {el.createEl('p',{text:__});return}
@@ -78,59 +86,31 @@ for(const engine of [webkit,chromium]) {
     await page.evaluate(async()=>{
       window.plugin=new module.exports.default();
       await plugin.onload();
-      window.reloadCalls=[];
-      plugin.app.plugins={
-        async disablePlugin(id,save){window.reloadCalls.push(['disable',id,save])},
-        async enablePlugin(id,save){window.reloadCalls.push(['enable',id,save]);return true}
-      };
-      window.protocol['stage-mode-reload']();
-      await new Promise(r=>setTimeout(r,20));
-      if(JSON.stringify(window.reloadCalls)!==JSON.stringify([['disable','stage-mode',false],['enable','stage-mode',false]]))
-        throw Error('URI reload failed: '+JSON.stringify(window.reloadCalls));
-      window.reloadCalls=[];
+      if(window.lastCommand.name!=='Öffnen')throw Error('Unexpected command name: '+window.lastCommand.name);
+      const defs=plugin.settings.getSettingDefinitions();
+      if(!Array.isArray(defs)||defs.length<5)throw Error('Missing declarative setting definitions');
+      await plugin.settings.setControlValue('warning',90);
+      if(plugin.settings.getControlValue('warning')!==90)throw Error('Setting control roundtrip failed');
+      await plugin.settings.setControlValue('warning',120);
       platform.isMobile=platform.isPhone=true;
-      window.hideNavCalls=0;
-      window.restoreNavCalls=0;
-      plugin.app.mobileNavbar={
-        hideNavigation(){window.hideNavCalls++;document.body.classList.add('is-hidden-nav')},
-        restoreNavigation(){window.restoreNavCalls++;document.body.classList.remove('is-hidden-nav')}
-      };
       openStage();
-    });
-    await page.evaluate(async()=>{
-      window.protocol['stage-mode-reload']();
-      await new Promise(r=>setTimeout(r,20));
-      if(window.reloadCalls.length)throw Error('URI reload during active Stage Mode');
     });
     const check = async () => {
       await page.waitForFunction(()=>window.plugin.stage.groups,undefined,{timeout:3500});
       assert.deepEqual(errors,[]);
     };
     await check();
-    const hiddenNav = () => page.locator('body.is-hidden-nav').count();
-    assert.equal(await hiddenNav(),1);
-    await page.evaluate(()=>plugin.app.mobileNavbar.restoreNavigation());
-    assert.equal(await hiddenNav(),1);
-    assert.deepEqual(await page.evaluate(()=>[window.hideNavCalls,window.restoreNavCalls]),[1,0]);
     await page.evaluate(()=>{plugin.stage.lock(true);modal.close()});
-    assert.equal(await hiddenNav(),1);
+    assert.equal(await page.locator('.stage-mode-modal').count(),1);
     await page.evaluate(()=>{plugin.stage.lock(false);modal.close()});
-    assert.equal(await hiddenNav(),1);
+    assert.equal(await page.locator('.stage-mode-modal').count(),1);
     await page.evaluate(()=>modal.close());
-    assert.equal(await hiddenNav(),0);
-    assert.equal(await page.evaluate(()=>window.restoreNavCalls),1);
     assert.equal(await page.locator('.stage-mode-modal').count(),0);
-    await page.evaluate(()=>{plugin.app.mobileNavbar.hideNavigation();openStage()});
-    await check();
-    await page.evaluate(()=>plugin.close());
-    assert.equal(await hiddenNav(),1);
     await page.evaluate(()=>{
-      plugin.app.mobileNavbar.restoreNavigation();
       platform.isMobile=platform.isPhone=false;
       openStage();
     });
     await check();
-    assert.equal(await hiddenNav(),0);
     const click = selector => page.locator(selector).first().evaluate(b=>b.click());
     const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
     const menu = () => click('header button');
@@ -288,36 +268,11 @@ for(const engine of [webkit,chromium]) {
     await page.getByText('Beenden?',{exact:true}).tap();
     assert.equal(await page.locator('.stage-mode-overlay').count(),0);
     assert.deepEqual(errors,[]);
-    await page.evaluate(async()=>{
-      const calls=[], id='sync-engine';
-      let idle=true;
-      const engine={context:{isIdle:()=>idle}};
-      const manager=plugin.app.plugins={
-        plugins:{[id]:engine}, enabledPlugins:new Set([id]),
-        async disablePlugin(k){calls.push('pause');delete this.plugins[k]},
-        async enablePlugin(k){calls.push('resume');this.plugins[k]=engine}
-      };
-      const turn=()=>new Promise(r=>setTimeout(r,5));
-      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{stage:{pauseSync:true}}});
-      openStage();await turn();plugin.close();await turn();
-      if(calls.length)throw Error('Note controlled sync');
-      plugin.settings.prefs.pauseSync=true;
-      idle=false;openStage();await turn();
-      if(calls.length)throw Error('Interrupted busy sync');
-      idle=true;await new Promise(r=>setTimeout(r,2150));
-      if(manager.plugins[id])throw Error('Still running');
-      plugin.close();openStage();await turn();
-      window.dispatchEvent(new Event('pagehide'));await turn();
-      if(calls.join()!=='pause,resume,pause,resume'||!manager.plugins[id])throw Error(calls);
-      openStage();await turn();manager.enabledPlugins.clear();plugin.close();await turn();
-      if(manager.plugins[id])throw Error('User disabled plugin restarted');
-    });
     // Exercise the same TFile identity and settings merge used on immediate reopen.
     await page.evaluate(()=>{
       const file={path:'Resume.md'};
       plugin.app.workspace.getActiveViewOfType=()=>({file,containerEl:document.body,editor:{getValue:()=>'Test'}});
       plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'auto',stage:{plan:false,progress:'invalid'}}});
-      plugin.settings.prefs.pauseSync=false;
       openStage();
     });
     await check();
@@ -412,7 +367,8 @@ for(const engine of [webkit,chromium]) {
     });
     await check();
     assert.deepEqual(await page.locator('.sm-zoom .callout-title-inner').allTextContents(),['Psalm 77:11–12, 14','1. Mose 49:33–50:2','Eigener Titel']);
-    assert.equal(await page.locator('.sm-preview').innerText(),'Als Nächstes · 📖 Lies 1. Mose 49:33–50:2');
+    assert.equal(await page.locator('.sm-preview').textContent(),'Als Nächstes ·  Lies 1. Mose 49:33–50:2');
+    assert.equal(await page.locator('.sm-preview .lucide-book-open').count(),1);
     assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
     assert.equal(await page.locator('.sm-verse-rule:visible').count(),1);
     await menu();
@@ -911,6 +867,17 @@ for(const engine of [webkit,chromium]) {
     assert.equal(safeCheck.doneInside,true);
     assert.equal(safeCheck.aboveKb,true);
     await page.evaluate(()=>plugin.close());
+    // English locale check (default for non-German Obsidian interfaces).
+    await page.evaluate(async()=>{
+      window.obsidianLang='en';
+      await plugin.onload();
+      if(window.lastCommand.name!=='Open')throw Error('Expected English command name, got: '+window.lastCommand.name);
+      openStage();
+    });
+    await check();
+    assert.equal(await page.locator('.sm-exit-label').textContent(),'Exit');
+    assert.equal(await page.locator('.sm-exit-label').getAttribute('data-confirm'),'Exit?');
+    await page.evaluate(()=>{plugin.close();window.obsidianLang='de';});
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, manuscript-only cards and lock passed');
   } finally {await browser.close()}

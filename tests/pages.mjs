@@ -6,7 +6,22 @@ const { sections, paginate, measure } = await import('data:text/javascript;base6
 const inputsResult = await build({entryPoints:['src/inputs.ts'],write:false,format:'esm'});
 const { noteDefs, normalizeNoteValue, replaceNoteBody } = await import('data:text/javascript;base64,' +
   Buffer.from(inputsResult.outputFiles[0].contents).toString('base64'));
-const prefsResult = await build({entryPoints:['src/preferences.ts'],bundle:true,write:false,format:'esm'});
+const prefsResult = await build({
+  entryPoints: ['src/preferences.ts'],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  plugins: [{
+    name: 'mock-obsidian',
+    setup(b) {
+      b.onResolve({ filter: /^obsidian$/ }, () => ({ path: 'obsidian', namespace: 'mock' }));
+      b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({
+        contents: 'export function getLanguage() { return "en"; }',
+        loader: 'js',
+      }));
+    },
+  }],
+});
 const { preferences } = await import('data:text/javascript;base64,' +
   Buffer.from(prefsResult.outputFiles[0].contents).toString('base64'));
 const savedSize = size => preferences({

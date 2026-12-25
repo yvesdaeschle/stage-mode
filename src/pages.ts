@@ -23,11 +23,11 @@ export function sections(markdown: string, mode: Mode) {
     } else if (!comment && mode === 'hr' && /^ {0,3}---[ \t]*$/.test(line)) {
       split();
       continue;
-    } else if (comment || !/^(?:    | {0,3}\t)/.test(line)) {
+    } else if (comment || !/^(?: {4}| {0,3}\t)/.test(line)) {
       const def = !comment && /^ {0,3}\[\^([^\]]+)\]:/.exec(line);
       if (def) {
         let end = i + 1;
-        while (end < lines.length && /^(?:    |\t)/.test(lines[end])) end++;
+        while (end < lines.length && /^(?: {4}|\t)/.test(lines[end])) end++;
         definitions.set(def[1], { chunk, text: lines.slice(i, end).join('\n') });
       }
       let from = 0;

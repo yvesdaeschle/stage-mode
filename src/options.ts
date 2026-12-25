@@ -1,33 +1,83 @@
-import { App, Plugin, PluginSettingTab, Setting } from 'obsidian';
+import { App, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingGroupItem } from 'obsidian';
+import { messages } from './i18n';
 
 export const clockModes = ['off', 'timer', 'time'] as const;
 export type ClockMode = typeof clockModes[number];
-export const clockLabels: Record<ClockMode, string> = { off: 'Aus', timer: 'Stoppuhr', time: 'Uhrzeit' };
-export const switches = {
-  bibleZoom: ['Bibelstellen durch Tippen vergrößern', 'Auf den Titel tippen, um die Leseansicht zu öffnen.'],
-  biblePreview: ['Nächste Lesestelle ankündigen', 'Die erste Lesestelle der nächsten Seite am unteren Rand anzeigen.'],
-  autoBible: ['Bibelstellen automatisch erkennen', 'Deutsche Buchnamen mit Kapitel und Vers markieren, „Lies …“ besonders betonen.'],
-  cues: ['Regiehinweise', 'Einträge wie [Pause], [Bild 1] und [Warten] hervorheben.'],
-  notes: ['Notizboxen', 'Eingaben in [!notiz-id]-Kästen erlauben und in der Notiz speichern.'],
-  smart: ['Zusammenhängende Karten', 'Kurze Listen und Regiehinweise beim Blättern zusammenhalten. Notizboxen bleiben, wo Platz ist.'],
-  preview: ['Nächste Zeile', 'Am unteren Rand den Anfang der nächsten Seite zeigen.'],
-  pauseSync: ['Sync Engine pausieren', 'Nur bei Leerlauf für die Dauer des Vortrags entladen und anschließend neu laden. Laufende Abgleiche bleiben aktiv.'],
-  progress: ['Fortschrittsbalken', 'Zeigt den Seitenfortschritt am unteren Rand.'],
-  clock: ['Uhr', 'Stoppuhr, Uhrzeit oder ausblenden.'],
-  highlight: ['Kernaussagen', 'Fettdruck wie mit Textmarker hervorheben.'],
-  awake: ['Bildschirm wach halten', 'Wenn das Gerät es unterstützt, den Ruhemodus während des Vortrags verhindern.'],
-  appearance: ['Sperre schützt Darstellung', 'Das Aa-Menü bis zum Entsperren ausblenden.'],
-  links: ['Sperre schützt Links', 'Links während der Sperre deaktivieren.'],
-  reset: ['Sperre schützt die Uhr', 'Langes Drücken setzt die Uhr während der Sperre nicht zurück.'],
-  exit: ['Sperre schützt vor Beenden', 'Vor dem Beenden entsperren.'],
-  lock: ['Gesperrt starten', 'Links, Einstellungen, Zurücksetzen und Beenden bis zum Entsperren schützen.']
-};
-export type Options = Record<Exclude<keyof typeof switches, 'clock'>, boolean> & { clock: ClockMode; warning: number };
-export const defaults: Options = { bibleZoom:true, biblePreview:true, cues:true, notes:true, smart:true,
-  pauseSync:false, warning:120, awake:true, appearance:true, autoBible:false, progress:true, clock:'timer', highlight:true, links:true, reset:true, exit:true, preview:false, lock:false };
 
-export const keys = Object.keys(switches) as (keyof typeof switches)[];
-export function options(saved: (Partial<Record<keyof typeof switches, unknown>> & { warning?: unknown }) | null | undefined, base: Options = defaults) {
+export function clockLabels(): Record<ClockMode, string> {
+  const t = messages();
+  return { off: t.clockOff, timer: t.clockTimer, time: t.clockTime };
+}
+
+export const keys = [
+  'bibleZoom',
+  'biblePreview',
+  'autoBible',
+  'cues',
+  'notes',
+  'smart',
+  'preview',
+  'progress',
+  'clock',
+  'highlight',
+  'awake',
+  'appearance',
+  'links',
+  'reset',
+  'exit',
+  'lock',
+] as const;
+
+export type SwitchKey = typeof keys[number];
+export type ToggleKey = Exclude<SwitchKey, 'clock'>;
+export type Options = Record<ToggleKey, boolean> & { clock: ClockMode; warning: number };
+
+export function switchLabel(key: SwitchKey): [string, string] {
+  const t = messages();
+  switch (key) {
+    case 'bibleZoom': return [t.swBibleZoomName, t.swBibleZoomDesc];
+    case 'biblePreview': return [t.swBiblePreviewName, t.swBiblePreviewDesc];
+    case 'autoBible': return [t.swAutoBibleName, t.swAutoBibleDesc];
+    case 'cues': return [t.swCuesName, t.swCuesDesc];
+    case 'notes': return [t.swNotesName, t.swNotesDesc];
+    case 'smart': return [t.swSmartName, t.swSmartDesc];
+    case 'preview': return [t.swPreviewName, t.swPreviewDesc];
+    case 'progress': return [t.swProgressName, t.swProgressDesc];
+    case 'clock': return [t.swClockName, t.swClockDesc];
+    case 'highlight': return [t.swHighlightName, t.swHighlightDesc];
+    case 'awake': return [t.swAwakeName, t.swAwakeDesc];
+    case 'appearance': return [t.swAppearanceName, t.swAppearanceDesc];
+    case 'links': return [t.swLinksName, t.swLinksDesc];
+    case 'reset': return [t.swResetName, t.swResetDesc];
+    case 'exit': return [t.swExitName, t.swExitDesc];
+    case 'lock': return [t.swLockName, t.swLockDesc];
+  }
+}
+
+export const defaults: Options = {
+  bibleZoom: true,
+  biblePreview: true,
+  cues: true,
+  notes: true,
+  smart: true,
+  warning: 120,
+  awake: true,
+  appearance: true,
+  autoBible: false,
+  progress: true,
+  clock: 'timer',
+  highlight: true,
+  links: true,
+  reset: true,
+  exit: true,
+  preview: false,
+  lock: false,
+};
+
+export function options(
+  saved: Record<string, unknown> | null | undefined,
+  base: Options = defaults,
+): Options {
   const result = { ...base };
   for (const k of keys) {
     if (k === 'clock') continue;
@@ -36,57 +86,177 @@ export function options(saved: (Partial<Record<keyof typeof switches, unknown>> 
   }
   const clock = saved?.clock;
   if (typeof clock === 'boolean') result.clock = clock ? 'timer' : 'off';
-  else if (typeof clock === 'string' && (clockModes as readonly string[]).includes(clock)) result.clock = clock as ClockMode;
+  else if (typeof clock === 'string' && (clockModes as readonly string[]).includes(clock)) {
+    result.clock = clock as ClockMode;
+  }
   const warning = saved?.warning;
-  if (typeof warning === 'number' && Number.isFinite(warning) && warning >= 0) result.warning = warning;
+  if (typeof warning === 'number' && Number.isFinite(warning) && warning >= 0) {
+    result.warning = warning;
+  }
   return result;
 }
 
 export class StageSettings extends PluginSettingTab {
-  constructor(app: App, plugin: Plugin, private prefs: Options, private save: () => Promise<void>) {
+  constructor(
+    app: App,
+    plugin: Plugin,
+    private prefs: Options,
+    private save: () => Promise<void>,
+  ) {
     super(app, plugin);
   }
-  display() {
+
+  override getControlValue(key: string): unknown {
+    if (key === 'warning') return this.prefs.warning;
+    if ((keys as readonly string[]).includes(key)) return this.prefs[key as SwitchKey];
+    return undefined;
+  }
+
+  override async setControlValue(key: string, value: unknown): Promise<void> {
+    if (key === 'clock') {
+      if (typeof value === 'string' && (clockModes as readonly string[]).includes(value)) {
+        this.prefs.clock = value as ClockMode;
+        await this.save();
+      }
+      return;
+    }
+    if (key === 'warning') {
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
+        this.prefs.warning = value;
+        await this.save();
+      }
+      return;
+    }
+    if ((keys as readonly string[]).includes(key) && typeof value === 'boolean') {
+      this.prefs[key as ToggleKey] = value;
+      await this.save();
+    }
+  }
+
+  override getSettingDefinitions(): SettingDefinitionItem[] {
+    const t = messages();
+    const toggle = (key: ToggleKey): SettingGroupItem => {
+      const [name, desc] = switchLabel(key);
+      return { name, desc, control: { type: 'toggle', key, defaultValue: defaults[key] } };
+    };
+    const [clockName, clockDesc] = switchLabel('clock');
+    return [
+      {
+        type: 'group',
+        id: 'display',
+        heading: t.groupDisplay,
+        items: [
+          { name: t.settingsIntro, desc: undefined, searchable: false },
+          toggle('smart'),
+          toggle('preview'),
+          toggle('progress'),
+          toggle('highlight'),
+          toggle('awake'),
+        ],
+      },
+      {
+        type: 'group',
+        id: 'time',
+        heading: t.groupTime,
+        items: [
+          {
+            name: clockName,
+            desc: clockDesc,
+            control: {
+              type: 'dropdown',
+              key: 'clock',
+              defaultValue: defaults.clock,
+              options: clockLabels(),
+            },
+          },
+          {
+            name: t.warningName,
+            desc: t.warningDesc,
+            control: {
+              type: 'number',
+              key: 'warning',
+              defaultValue: defaults.warning,
+              min: 0,
+              step: 1,
+              validate: value => {
+                if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+                  return t.warningInvalid;
+                }
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        id: 'scripture',
+        heading: t.groupScripture,
+        items: [toggle('autoBible'), toggle('bibleZoom'), toggle('biblePreview'), toggle('cues')],
+      },
+      {
+        type: 'group',
+        id: 'notes',
+        heading: t.groupNotes,
+        items: [toggle('notes')],
+      },
+      {
+        type: 'group',
+        id: 'lock',
+        heading: t.groupLock,
+        items: [toggle('lock'), toggle('appearance'), toggle('links'), toggle('reset'), toggle('exit')],
+      },
+    ];
+  }
+
+  /** Fallback for Obsidian versions prior to 1.13.0. */
+  display(): void {
+    const t = messages();
     this.containerEl.empty();
-    this.containerEl.createEl('p', {text:'Gilt ab dem nächsten Öffnen. Im Aa-Menü kannst du die aktuelle Sitzung anpassen.'});
-    const heading = (name: string) => this.containerEl.createEl('h3', { text: name });
-    heading('Darstellung');
-    const toggles = (...names: Exclude<keyof typeof switches, 'clock'>[]) => {
+    this.containerEl.addClass('stage-mode-settings');
+    this.containerEl.createEl('p', { text: t.settingsIntro });
+    const heading = (name: string) => {
+      new Setting(this.containerEl).setName(name).setHeading();
+    };
+    const toggles = (...names: ToggleKey[]) => {
       for (const k of names) {
-        const [name, desc] = switches[k];
-        new Setting(this.containerEl).setName(name).setDesc(desc).addToggle(t =>
-          t.setValue(this.prefs[k]).onChange(async value => { this.prefs[k] = value; await this.save(); }));
+        const [name, desc] = switchLabel(k);
+        new Setting(this.containerEl).setName(name).setDesc(desc).addToggle(toggle =>
+          toggle.setValue(this.prefs[k]).onChange(async value => {
+            this.prefs[k] = value;
+            await this.save();
+          }));
       }
     };
+    heading(t.groupDisplay);
     toggles('smart', 'preview', 'progress', 'highlight', 'awake');
-    heading('Zeit und Gliederung');
-    new Setting(this.containerEl).setName(switches.clock[0]).setDesc(switches.clock[1]).addDropdown(d =>
-      d.addOptions({ ...clockLabels }).setValue(this.prefs.clock).onChange(async value => {
+    heading(t.groupTime);
+    const [clockName, clockDesc] = switchLabel('clock');
+    new Setting(this.containerEl).setName(clockName).setDesc(clockDesc).addDropdown(d =>
+      d.addOptions(clockLabels()).setValue(this.prefs.clock).onChange(async value => {
         if (!(clockModes as readonly string[]).includes(value)) return;
         this.prefs.clock = value as ClockMode;
         await this.save();
       }));
-    new Setting(this.containerEl).setName('Warnung vor Ablauf').setDesc('Restzeit in Sekunden. 0 deaktiviert die Vorwarnung.').addText(t => {
-      t.setValue(String(this.prefs.warning));
-      t.inputEl.type = 'number';
-      t.inputEl.min = '0';
-      t.onChange(async value => {
+    new Setting(this.containerEl).setName(t.warningName).setDesc(t.warningDesc).addText(input => {
+      input.setValue(String(this.prefs.warning));
+      input.inputEl.type = 'number';
+      input.inputEl.min = '0';
+      input.inputEl.step = '1';
+      input.inputEl.inputMode = 'numeric';
+      input.onChange(async value => {
         const trimmed = value.trim();
         const valid = /^\d+$/.test(trimmed) && Number.isSafeInteger(Number(trimmed));
-        t.inputEl.setAttribute('aria-invalid', String(!valid));
-        t.inputEl.style.borderColor = valid ? '' : 'var(--text-error, #c0392b)';
+        input.inputEl.setAttribute('aria-invalid', String(!valid));
         if (!valid) return;
         this.prefs.warning = Number(trimmed);
         await this.save();
       });
     });
-    heading('Bibel und Regie');
+    heading(t.groupScripture);
     toggles('autoBible', 'bibleZoom', 'biblePreview', 'cues');
-    heading('Notizen');
+    heading(t.groupNotes);
     toggles('notes');
-    heading('Sperre');
+    heading(t.groupLock);
     toggles('lock', 'appearance', 'links', 'reset', 'exit');
-    heading('Integration');
-    toggles('pauseSync');
   }
 }

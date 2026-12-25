@@ -1,5 +1,6 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
 import { findBook } from './bibleRef';
+import { messages } from './i18n';
 
 const singleChapter = /^(?:Obadja|Philemon|[23]\.\s*Johannes|Judas)$/i;
 
@@ -54,7 +55,7 @@ function verses(markdown: string) {
   headings.forEach((heading, i) => {
     const label = heading[1].trim();
     if (/^\d{1,3}$/.test(label) && Number(label) <= 176) {
-      map.set(Number(label), source.slice(heading.index! + heading[0].length, headings[i+1]?.index).trim());
+      map.set(Number(label), source.slice(heading.index + heading[0].length, headings[i+1]?.index).trim());
     }
   });
   return map;
@@ -93,14 +94,14 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
               const path = firstFile.path.replace(/\.md$/i,'').replace(/\d+$/, String(ch));
               const file = initial ? firstFile : resolve(path);
               if (!file || (!initial && file.path.normalize() !== (path + '.md').normalize())) {
-                body.createDiv({text:path + ' nicht gefunden'});
+                body.createDiv({text:path + ' ' + messages().passageNotFound});
                 continue;
               }
               if (!cache.has(file.path)) cache.set(file.path, app.vault.cachedRead(file).then(verses));
               const map = await cache.get(file.path)!;
               if (cancelled) return;
               if (!map.size) {
-                body.createDiv({text:path + ' ohne Versüberschriften'});
+                body.createDiv({text:path + ' ' + messages().noVerseHeadings});
                 continue;
               }
               resolved = true;
@@ -121,7 +122,7 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
                 if (text) {
                   await MarkdownRenderer.render(app, text, row.createDiv('sm-verse-text'), file.path, owner);
                   if (cancelled) return;
-                } else row.createSpan({text:'Vers nicht gefunden'});
+                } else row.createSpan({text:messages().verseNotFound});
               }
             }
           }

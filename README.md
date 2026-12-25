@@ -84,8 +84,8 @@ Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizb
       <code>[!notiz-id]</code> rendert Markdown direkt im Manuskript. Bearbeiten öffnet ein verschiebbares Popup mit automatischer Speicherung und Konfliktschutz bei externen Änderungen.
     </td>
     <td width="50%" valign="top">
-      <strong>Sperre &amp; Sync-Engine-Pause</strong><br>
-      Vier einzeln schaltbare Schutzbereiche (Darstellung, Links, Uhr-Reset, Beenden), zweistufiges Beenden sowie optionales Pausieren von <code>sync-engine</code> während des Vortrags.
+      <strong>Sperre &amp; Lokalisierung</strong><br>
+      Vier einzeln schaltbare Schutzbereiche (Darstellung, Links, Uhr-Reset, Beenden), zweistufiges Beenden sowie Oberfläche auf Englisch (Standard) und Deutsch passend zu Obsidian.
     </td>
   </tr>
 </table>
@@ -94,7 +94,7 @@ Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizb
 
 ## Einen Vortrag starten
 
-1. Öffne eine Markdown-Notiz und starte Stage Mode über **Stage Mode: Stage Mode öffnen** in der Befehlspalette oder über das Präsentationssymbol in der Seitenleiste. Ohne geöffnete Markdown-Notiz erscheint ein Hinweis. Auf dem Handy öffnet Stage Mode die Notiz im Vollbild und blendet Obsidians untere Navigation aus; beim Beenden wird sie wiederhergestellt.
+1. Öffne eine Markdown-Notiz und starte Stage Mode über **Stage Mode: Öffnen** (engl. **Stage Mode: Open**) in der Befehlspalette oder über das Präsentationssymbol in der Seitenleiste. Ohne geöffnete Markdown-Notiz erscheint ein Hinweis. Auf dem Handy öffnet Stage Mode die Notiz in einem bildschirmfüllenden Modal.
 2. Unter **Aa** stellst du Schriftgröße (10–52 px in Zweierschritten), Schriftart (**Sans**, **Offen**, **Serif** oder **Theme** = deine Obsidian-Schrift), Zeilenabstand (**Kompakt**, **Normal**, **Luftig**) und Farbschema (**Papier**, **Gelb**, **Hell**, **Dunkel**) ein. Das warme Gelb einer Moderationskarte findest du unter **Aa → Thema → Gelb**. Die Seiten passen sich an Fenstergröße und Drehung an und lassen Platz für Aussparungen oder den Home-Indikator. Bei reduzierter Bewegung entfällt die Einblend-Animation der Gliederung. Die dünne Leiste am unteren Rand zeigt den Seitenfortschritt.
 3. Tippe auf die Uhr oben in der Mitte, sobald dein Vortrag beginnt; ein weiterer Tipp pausiert sie. Standardmäßig ist die Uhr eine Stoppuhr. Unter **Einstellungen → Stage Mode → Zeit und Gliederung** oder in den Sitzungsoptionen stellst du sie auf die aktuelle Uhrzeit um oder blendest sie aus.
 4. Zum Beenden drückst du zweimal <kbd>Esc</kbd> innerhalb von drei Sekunden. Auf dem Touchscreen tippst du in die Mitte, dann auf **Beenden** und **Beenden?**. Bei großen Bildern oder Callouts erreichst du **Beenden …** auch über die Seitenzahl oben rechts.
@@ -126,7 +126,7 @@ Das Beenden ist zweistufig: Einmal <kbd>Esc</kbd> oder **Beenden** bereitet es v
 
 Unter **Einstellungen → Stage Mode** legst du die Standardwerte für deinen Vault fest; Änderungen gelten ab dem nächsten Öffnen. **Aa → Optionen für diese Sitzung** enthält die Schnellschalter für die laufende Sitzung, unter **Uhr** die Auswahl zwischen Stoppuhr, Uhrzeit und Aus. Schrift, Farbschema, Zeilenabstand und Standard-Seitenumbruch merkst du dir pro Gerät.
 
-**Gesperrt starten**, **Bildschirm wach halten**, **Sync Engine pausieren** und **Warnung vor Ablauf** fehlen in den Sitzungsoptionen. Die ersten beiden sowie **Warnung vor Ablauf** kannst du zusätzlich pro Notiz setzen (siehe [YAML-Frontmatter](#yaml-frontmatter)); **Sync Engine pausieren** gibt es nur in den Plugin-Einstellungen.
+**Gesperrt starten**, **Bildschirm wach halten** und **Warnung vor Ablauf** fehlen in den Sitzungsoptionen; du kannst sie zusätzlich pro Notiz setzen (siehe [YAML-Frontmatter](#yaml-frontmatter)). Ab Obsidian 1.13.0 nutzt Stage Mode die deklarative Einstellungs-API (durchsuchbar in den Obsidian-Einstellungen) und fällt für ältere Versionen auf die klassische Ansicht zurück. Die Sprache der Oberfläche folgt automatisch der Obsidian-Sprache (Deutsch bei `de*`, sonst Englisch).
 
 Stage Mode zeigt immer die vollständige Notiz als Manuskript. Über die Gliederung springst du zwischen Seiten. Werden nummerierte Listen auf mehrere Seiten aufgeteilt, bleiben Startwert und Reihenfolge erhalten.
 
@@ -200,10 +200,6 @@ Die optionale Erkennung (`autoBible`, Standard aus) markiert Bibelstellen im Fli
 - **Prüfung:** Kapitel und Verse werden geprüft. Ungültige Stellen wie `Psalm 999:1` oder `3. Johannes 14:27` bleiben unmarkiert, ebenso Uhrzeiten (`14:30 Uhr`), Verhältnisse und mehrdeutige Ausdrücke wie `am 9:15` oder `Mi 5, 6 Uhr`. Eine Stelle muss in einer Zeile stehen; zerlegte Umlaute (macOS) werden erkannt.
 - **Darstellung:** Ohne `Lies ` erscheint die Stelle blau. Steht `Lies ` direkt davor, wird die ganze Stelle einschließlich `Lies ` fett und unterstrichen. Die Hervorhebung ist rein darstellend und verschwindet beim Ausschalten.
 - **Ausgenommen:** Code, Links, Schaltflächen, Formeln, interne Einbettungen und bestehende Callouts (einschließlich Bibel- und Notizboxen).
-
-### Sync Engine pausieren
-
-Unter **Einstellungen → Stage Mode → Sync Engine pausieren** kannst du den Abgleich während des Vortrags aussetzen. Die Option ist standardmäßig aus und nur in den Plugin-Einstellungen verfügbar. Sie gilt ausschließlich für das Community-Plugin `sync-engine`. Ein laufender Abgleich darf fertig werden. Stage Mode prüft alle zwei Sekunden auf Leerlauf, entlädt das Plugin für diese Sitzung und lädt es beim Beenden wieder, sofern es weiterhin aktiviert ist. Dabei können dessen Startregeln für den Abgleich greifen. Die Integration nutzt interne Schnittstellen von Obsidian und Sync Engine; bei unbekanntem Status bleibt Sync Engine aktiv.
 
 ### Regiehinweise
 
@@ -283,7 +279,7 @@ stage:
 | `reset` | `true` | Sperre schützt das Zurücksetzen der Uhr. |
 | `exit` | `true` | Sperre schützt vor dem Beenden. |
 
-`pauseSync` wird in der Notiz ignoriert und lässt sich nur in den Plugin-Einstellungen einschalten. Änderungen im Frontmatter wirken beim nächsten Öffnen.
+Änderungen im Frontmatter wirken beim nächsten Öffnen. Unbekannte oder frühere Schlüssel (etwa `pauseSync`) werden ignoriert.
 
 </details>
 
@@ -347,14 +343,14 @@ Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schli
 
 ## Installation und Entwicklung
 
-Stage Mode benötigt Obsidian ab Version 1.4.0. Kopiere `manifest.json`, `main.js` und `styles.css` in den Ordner `.obsidian/plugins/stage-mode/` deines Vaults. Aktiviere **Stage Mode** anschließend in Obsidian unter **Community-Plugins**. Nach einem Update lade das Plugin neu.
+Stage Mode benötigt Obsidian ab Version 1.8.7 (ältere Kompatibilitätsstände stehen in [`versions.json`](versions.json)). Kopiere `manifest.json`, `main.js` und `styles.css` in den Ordner `.obsidian/plugins/stage-mode/` deines Vaults. Aktiviere **Stage Mode** anschließend in Obsidian unter **Community-Plugins**. Nach einem Update lade das Plugin neu.
 
 > [!IMPORTANT]
 > Fertige Pakete findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/stage-mode/releases/latest)**. Eine vorhandene `data.json` mit deinen Einstellungen bleibt beim Aktualisieren erhalten.
 
 ### Installation auf weiteren Geräten
 
-Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main`, bei Tags `v<Version>` und manuell, ob zur Version in `manifest.json` bereits ein Release existiert. Für eine neue Version führt er `npm run verify` aus, lädt `stage-mode-<Version>.zip` sowie `main.js`, `manifest.json` und `styles.css` hoch und behält nur die zwei neuesten Releases; ältere Releases und Tags werden gelöscht. Mit `npm run package` erstellst du `releases/stage-mode-<Version>.zip` lokal; ältere Stage-Mode-Pakete direkt unter `releases/` werden entfernt, Vault-Sicherungen bleiben erhalten. Entpacke das Archiv unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine eingerichtete Synchronisierung übertragen, sofern die Synchronisierung Community-Plugins einschließt. Danach aktivierst du das Plugin auf dem Zielgerät oder lädst es neu. Build und Deployment laufen auf einem Desktop.
+Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main`, bei Versions-Tags (`x.y.z`, ohne `v`-Präfix gemäß Obsidian-Richtlinie) und manuell, ob zur Version in `manifest.json` bereits ein Release existiert. Für eine neue Version führt er `npm run verify` aus und lädt `stage-mode-<Version>.zip` sowie `main.js`, `manifest.json` und `styles.css` hoch. Ältere GitHub-Releases bleiben für den `versions.json`-Fallback erhalten. Mit `npm run package` erstellst du `releases/stage-mode-<Version>.zip` lokal; ältere Stage-Mode-Pakete direkt unter `releases/` werden entfernt, Vault-Sicherungen bleiben erhalten. Entpacke das Archiv unter `.obsidian/plugins/`. Bei iPhone und iPad kannst du die drei Dateien vom Desktop über eine eingerichtete Synchronisierung übertragen, sofern die Synchronisierung Community-Plugins einschließt. Danach aktivierst du das Plugin auf dem Zielgerät oder lädst es neu. Build und Deployment laufen auf einem Desktop.
 
 ### Build und Aktualisierung
 
@@ -364,16 +360,17 @@ Der Workflow **Release Stage Mode** prüft bei jedem Push auf `main`, bei Tags `
   <img src="https://img.shields.io/badge/Playwright-WebKit%20%26%20Chromium-2EAD33?labelColor=24211D&logo=playwright&logoColor=white&style=flat" alt="Playwright UI-Tests">
 </p>
 
-Verwende Node.js 22 oder neuer und npm. Einmalig im Projektordner `npm ci` ausführen. Für automatisches Neuladen muss Obsidian mit dem Ziel-Vault laufen. Das Skript nutzt die Obsidian-CLI; ist sie nicht erreichbar, versucht es das Neuladen über die Obsidian-URI. Ohne laufendes Obsidian werden die Dateien trotzdem installiert und du lädst das Plugin manuell neu.
+Verwende Node.js 22 oder neuer (CI nutzt Node.js 26 LTS) und npm. Einmalig im Projektordner `npm ci` ausführen. Für automatisches Neuladen muss Obsidian mit dem Ziel-Vault laufen und die Obsidian-CLI erreichbar sein; andernfalls werden die Dateien trotzdem installiert und du lädst das Plugin manuell neu.
 
 | Befehl | Wirkung |
 | --- | --- |
+| `npm run lint` | ESLint mit `eslint-plugin-obsidianmd` ausführen |
 | `npm test` | Typprüfung sowie Seiten-, Bibel- und Versions-Tests |
 | `npm run bump -- patch` | Version in `manifest.json` erhöhen (`patch`, `minor`, `major` oder `x.y.z`) |
-| `npm run verify` | Alle Tests einschließlich Deployment und Browsern ausführen, danach das ZIP erstellen |
-| `npm run build` | Nur `main.js` erzeugen |
+| `npm run verify` | Lint, alle Tests einschließlich Deployment und Browsern ausführen, danach das ZIP erstellen |
+| `npm run build` | Minifiziertes `main.js` erzeugen |
 | `npm run package` | Prüfen, bauen und portables ZIP unter `releases/` erzeugen |
-| `npm run deploy` | Prüfen, bauen, sichern, installieren und neu laden (über CLI oder URI, sonst Hinweis) |
+| `npm run deploy` | Prüfen, bauen, sichern, installieren und per CLI neu laden (sonst Hinweis) |
 | `npm run update` | Gleicher Ablauf wie `deploy`, für die Aktualisierungs-Skripte |
 | `npm run dev` | Bei Start und Änderungen an `src`, `styles.css`, `manifest.json` oder Buildskript aktualisieren; <kbd>Strg</kbd>+<kbd>C</kbd> beendet die Überwachung |
 | `npm run rollback` | Letzte Sicherung des gewählten Vaults wiederherstellen und neu laden |
@@ -401,7 +398,7 @@ Standardziel ist der Vault `Notes` im Ordner `Documents` des Benutzerkontos. Mit
 }
 ```
 
-Unter Windows sind Pfade wie `C:/Users/Name/Documents/Notes` möglich. Der Name muss mit dem gewählten Vault übereinstimmen. Das Ziel braucht ein bestehendes `.obsidian`-Verzeichnis. Die Schalter steuern Typprüfung, Tests, ZIP-Sicherung und Neuladen. `reload` ist standardmäßig aktiv; mit `"reload": false` werden Dateien nur installiert. Ein manuelles Update mit Neuladen bricht ab, während Stage Mode läuft. Der Watcher erkennt einen laufenden Vortrag über die CLI und wartet dann; ohne CLI lehnt das Plugin das Neuladen per URI ab, solange Stage Mode aktiv ist. Nach einem Neuladen geht die kurzfristige Wiederaufnahme verloren. Falls die CLI nicht erreichbar ist und die installierte Version das Neuladen per URI noch nicht kennt, starte Obsidian nach dem ersten Update einmal neu.
+Unter Windows sind Pfade wie `C:/Users/Name/Documents/Notes` möglich. Der Name muss mit dem gewählten Vault übereinstimmen. Das Ziel braucht ein bestehendes `.obsidian`-Verzeichnis. Die Schalter steuern Typprüfung, Tests, ZIP-Sicherung und Neuladen. `reload` ist standardmäßig aktiv; mit `"reload": false` werden Dateien nur installiert. Ein manuelles Update mit Neuladen bricht ab, während Stage Mode läuft. Der Watcher erkennt einen laufenden Vortrag über die CLI und wartet dann. Ist die CLI nicht erreichbar, werden die Dateien installiert und du lädst das Plugin manuell neu. Nach einem Neuladen geht die kurzfristige Wiederaufnahme verloren.
 
 Sicherungen stehen unter `releases/<Vault-Kennung>/` mit Zeitstempel und Versionsnummer. Ein Rollback sichert bei eingeschalteter Sicherung auch den vorherigen Stand. Identische Pakete erzeugen keine weitere Sicherung. Bei einer unvollständigen Installation bricht das Skript ab, damit du die vorhandenen Dateien prüfen kannst. Betroffen sind nur die drei installierten Dateien, nicht Quellcode, Einstellungen oder Notizen. Beende vor einem Rollback den Watcher.
 

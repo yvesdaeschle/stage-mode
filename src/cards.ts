@@ -1,6 +1,7 @@
 import { reference } from './scripture';
 import { findPassages } from './bibleRef';
 import { setIcon } from 'obsidian';
+import { messages } from './i18n';
 import type { Options } from './options';
 
 const cue = /\[\s*(Pause|Bild(?:\s+(?:\d+|links|rechts))?|Danke für das Bild|Interview|Loben|Umblättern|Video|Frage|Warten|Betonen|Blickkontakt)\s*\]/gi;
@@ -8,7 +9,7 @@ const cue = /\[\s*(Pause|Bild(?:\s+(?:\d+|links|rechts))?|Danke für das Bild|In
 interface Hit { index: number; length: number; cls: string; label?: string }
 
 function cueHits(text: string): Hit[] {
-  return [...text.matchAll(cue)].map(m => ({ index: m.index!, length: m[0].length, cls: 'sm-cue', label: m[1] }));
+  return [...text.matchAll(cue)].map(m => ({ index: m.index, length: m[0].length, cls: 'sm-cue', label: m[1] }));
 }
 
 const lies = /\bLies[ \t\u00a0\u2009\u202f]+$/i;
@@ -57,7 +58,7 @@ export function setBibleZoom(container: HTMLElement, enabled: boolean) {
       title.setAttribute('role', 'button');
       // Hidden hint text instead of a title attribute (hover tooltip).
       if (!title.querySelector('.sm-sr-only'))
-        title.createSpan({ cls: 'sm-sr-only', text: 'Leseansicht öffnen' });
+        title.createSpan({ cls: 'sm-sr-only', text: messages().openReader });
       title.removeAttribute('title');
     } else {
       title.removeAttribute('tabindex');
@@ -84,7 +85,11 @@ export function cards(group: HTMLElement, prefs: Options) {
     const reading = type === 'lesen' || /^lies\s/i.test(label);
     el.classList.add('sm-bible');
     el.classList.toggle('sm-reading', reading);
-    if (reading && !/^lies\s/i.test(label)) el.classList.add('sm-read-prefix');
+    if (reading && !/^(?:lies|read)\s/i.test(label)) {
+      el.classList.add('sm-read-prefix');
+      const innerEl = title.querySelector<HTMLElement>('.callout-title-inner');
+      if (innerEl) innerEl.dataset.readPrefix = messages().readPrefix;
+    }
     const icon = title.querySelector<HTMLElement>('.callout-icon');
     if (icon) setIcon(icon, reading ? 'book-open' : 'book');
   });

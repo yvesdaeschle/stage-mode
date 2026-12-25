@@ -1,4 +1,5 @@
 import { Component, setIcon } from 'obsidian';
+import { messages } from './i18n';
 import type { ClockMode } from './options';
 
 export interface TimerState { elapsed: number; running: boolean }
@@ -43,7 +44,7 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
         setIcon(icon, iconName);
       }
       if (digits.textContent !== time) digits.textContent = time;
-      const label = 'Uhrzeit ' + time;
+      const label = messages().clockCurrentTimePrefix + time;
       if (labelSpan.textContent !== label) labelSpan.textContent = label;
       return;
     }
@@ -63,8 +64,9 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     const display = (time < 0 ? '-' : '') +
       pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
     if (digits.textContent !== display) digits.textContent = display;
-    const label = display + (started ? ' pausieren' : ' starten')
-      + (locked() ? '' : ' · zum Zurücksetzen gedrückt halten');
+    const t = messages();
+    const label = display + (started ? t.clockPause : t.clockStart)
+      + (locked() ? '' : t.clockResetHint);
     if (labelSpan.textContent !== label) labelSpan.textContent = label;
   }
   let hold = 0, reset = false;
