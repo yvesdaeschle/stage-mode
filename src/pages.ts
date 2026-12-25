@@ -31,6 +31,7 @@ export function sections(markdown: string, mode: Mode) {
         definitions.set(def[1], { chunk, text: lines.slice(i, end).join('\n') });
       }
       let from = 0;
+      const blockquote = /^ {0,3}>/.test(line);
       const tokens = /\\.|`+|%%|<!-- page -->|\[\^([^\]]+)\]/g;
       for (let match; (match = tokens.exec(line));) {
         const token = match[0];
@@ -44,6 +45,7 @@ export function sections(markdown: string, mode: Mode) {
             if (end[0] === token) { tokens.lastIndex = runs.lastIndex; break; }
           }
         } else if (token === '<!-- page -->') {
+          if (blockquote) continue;
           chunks[chunk] += line.slice(from, match.index);
           split();
           from = tokens.lastIndex;

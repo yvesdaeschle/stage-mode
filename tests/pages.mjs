@@ -131,6 +131,10 @@ const crlf = '> [!notiz-a] A\r\n> alt\r\n\r\nText';
 assert.equal(noteDefs(crlf)[0].initial, 'alt');
 assert.deepEqual(noteDefs('---\r\n> [!notiz-fm] Nein\r\n---\r\n> [!notiz-a] A\r\n> x').map(d => [d.id, d.initial]), [['a', 'x']]);
 assert.equal(replaceNoteBody(crlf, 'a', 'neu'), '> [!notiz-a] A\r\n> neu\r\n\r\nText');
+assert.equal(sections('> [!notiz-a] A\n> Hallo\n> <!-- page -->\n> Welt', 'hybrid').length, 1);
+assert.deepEqual(noteDefs('> [!notiz-übung] Übung\n> Text').map(d => [d.id, d.label, d.initial]), [['übung', 'Übung', 'Text']]);
+assert.equal(replaceNoteBody('Kopf\r\nZeile\n> [!notiz-a] A\n> alt\n', 'a', 'neu\nzwei'),
+  'Kopf\r\nZeile\n> [!notiz-a] A\n> neu\n> zwei\n');
 console.log('Page tests passed');
 
 const items = [{top:0,height:60},{top:60,height:30,list:1},{top:90,height:30,list:1}];

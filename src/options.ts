@@ -71,8 +71,12 @@ export class StageSettings extends PluginSettingTab {
       t.inputEl.type = 'number';
       t.inputEl.min = '0';
       t.onChange(async value => {
-        if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) return;
-        this.prefs.warning = Number(value);
+        const trimmed = value.trim();
+        const valid = /^\d+$/.test(trimmed) && Number.isSafeInteger(Number(trimmed));
+        t.inputEl.setAttribute('aria-invalid', String(!valid));
+        t.inputEl.style.borderColor = valid ? '' : 'var(--text-error, #c0392b)';
+        if (!valid) return;
+        this.prefs.warning = Number(trimmed);
         await this.save();
       });
     });

@@ -30,7 +30,7 @@ export interface Passage {
 }
 
 /** The highest verse number in the Bible — Psalm 119 has 176. */
-export const MAX_VERSE = 200;
+export const MAX_VERSE = 176;
 
 function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

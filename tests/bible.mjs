@@ -54,6 +54,7 @@ for (const p of findPassages(text)) assert.equal(text.slice(p.index, p.index + p
 
 // Validation.
 assert.equal(parseReference('Psalm 999:1'), null);
+assert.equal(parseReference('Psalm 119:177'), null);
 assert.equal(parseReference('1. Mose -1:1'), null);
 assert.equal(parseReference('Psalm 23').startVerse, null);
 assert.equal(parseReference('Judas 5').startVerse, 5);

@@ -117,7 +117,6 @@ class Stage extends Component {
   private aa = button(this.header, 'Aa', () => this.locked && this.prefs.appearance ? this.lock(false) : this.panel(this.menu));
   private clock = button(this.header, '', () => {});
   private counter = button(this.header, '…', () => this.panel(this.drawer));
-  private preview = this.root.createDiv('sm-preview');
   private locked = false;
   private lockButton!: HTMLButtonElement;
   private watch!: ReturnType<typeof timer>;
@@ -125,6 +124,7 @@ class Stage extends Component {
   private prev = button(this.frame, '‹', () => this.step(-1));
   private next = button(this.frame, '›', () => this.step(1));
   private zen = this.root.createDiv('sm-zen');
+  private preview = this.root.createDiv('sm-preview');
   private progress = this.root.createDiv('sm-progress');
   private menu = this.root.createDiv('sm-menu');
   private drawer = this.root.createDiv('sm-drawer');
@@ -133,6 +133,8 @@ class Stage extends Component {
   private confirmId = 0;
   private requestExit!: () => void;
   private cancelExit!: () => void;
+  private exitButton?: HTMLButtonElement;
+  private unsavedDialog?: HTMLElement;
   private resizeId = 0;
   private noteValues = new Map<string, string>();
   private noteSaved = new Map<string, string>();
@@ -172,8 +174,9 @@ class Stage extends Component {
     this.preview.hidden = true;
     this.menu.hidden = this.drawer.hidden = true;
     this.idle();
-    const seconds = typeof fm?.duration === 'string' || typeof fm?.duration === 'number' ?
-      Math.round(Number(fm.duration) * 60) : NaN;
+    const rawDuration = typeof fm?.duration === 'string' ? fm.duration.trim().replace(',', '.') : fm?.duration;
+    const seconds = (typeof rawDuration === 'string' && rawDuration !== '') || typeof rawDuration === 'number' ?
+      Math.round(Number(rawDuration) * 60) : NaN;
     const duration = Number.isFinite(seconds) && seconds >= 0 ? seconds : 0;
     setIcon(this.prev, 'chevron-left');
     setIcon(this.next, 'chevron-right');
@@ -197,6 +200,8 @@ class Stage extends Component {
       exitLabel.textContent = 'Beenden';
     };
     this.requestExit = () => {
+      if (this.unsavedDialog) return this.dismissUnsavedDialog();
+      if (this.editingNote) return this.closeNoteEditor();
       if (this.closeReader) return this.closeReader();
       if (this.locked && this.prefs.exit) {
         new Notice(this.prefs.appearance ? 'Zuerst oben links entsperren.' : 'Zuerst im Aa-Menü entsperren.');
@@ -205,7 +210,11 @@ class Stage extends Component {
       if (this.confirmId && !this.zen.hidden) {
         this.cancelExit();
         const state = { ...this.snapshot(this.watch.read()), prefs: this.prefs };
-        return void this.flushNotes().finally(() => this.close(state));
+        return void this.flushNotes().then(() => {
+          const unsaved = this.unsavedNoteIds();
+          if (unsaved.length) this.showUnsavedDialog(unsaved, state);
+          else this.close(state);
+        });
       }
       this.win.clearTimeout(this.confirmId);
       this.zen.hidden = false;
@@ -223,6 +232,7 @@ class Stage extends Component {
     this.register(() => {
       for (const id of [this.hideId, this.confirmId, this.resizeId, ...this.noteTimers.values()]) this.win.clearTimeout(id);
       this.noteTimers.clear();
+      this.dismissUnsavedDialog();
       void this.flushNotes();
       this.rendering = undefined;
       this.root.remove();
@@ -305,7 +315,7 @@ class Stage extends Component {
       if (key === 'clock') {
         const row = details.createDiv('sm-clock-row');
         const label = row.createSpan({cls:'sm-clock-label', text:switches.clock[0]});
-        label.id = 'sm-clock-label';
+        label.id = 'sm-clock-mode-label';
         const group = row.createDiv('sm-clock-modes');
         group.setAttribute('role', 'group');
         group.setAttribute('aria-labelledby', label.id);
@@ -365,6 +375,14 @@ class Stage extends Component {
       text: protectedMenu ? 'Vortrag entsperren' : 'Darstellung und Vortrag' });
     this.aa.removeAttribute('aria-label');
     this.clock.removeAttribute('title');
+    this.syncExitButton();
+  }
+
+  private syncExitButton() {
+    if (!this.exitButton) return;
+    const locked = this.locked && this.prefs.exit;
+    this.exitButton.textContent = locked ? 'Beenden (gesperrt)' : 'Beenden …';
+    this.exitButton.classList.toggle('is-locked', locked);
   }
 
   private snapshot(timer: TimerState): Resume {
@@ -457,7 +475,9 @@ class Stage extends Component {
     reader.append(card);
     this.root.classList.add('sm-reading-mode');
     this.clock.hidden = false;
-    if (this.prefs.clock === 'off') {
+    const startedWithClockOff = this.prefs.clock === 'off';
+    const wasRunning = this.watch.read().running;
+    if (startedWithClockOff) {
       this.watch.setMode('timer');
       this.clock.removeAttribute('title');
     }
@@ -468,6 +488,9 @@ class Stage extends Component {
       marker.replaceWith(card);
       reader.remove();
       this.root.classList.remove('sm-reading-mode');
+      if (startedWithClockOff && this.prefs.clock === 'off' && !wasRunning && this.watch.read().running) {
+        this.watch.stop();
+      }
       this.applyClock();
       content.hidden = false;
       content.scrollTop = scroll;
@@ -509,23 +532,54 @@ class Stage extends Component {
     return this.viewportBaseline;
   }
 
+  private safeInsets() {
+    const style = this.win.getComputedStyle(this.root);
+    const px = (value: string) => parseFloat(value) || 0;
+    return {
+      top: px(style.paddingTop),
+      right: px(style.paddingRight),
+      bottom: px(style.paddingBottom),
+      left: px(style.paddingLeft)
+    };
+  }
+
+  private plainNoteLabel(raw: string): string {
+    return raw
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/~~([^~]+)~~/g, '$1')
+      .replace(/==([^=]+)==/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\*([^*\n]+)\*/g, '$1')
+      .trim() || 'Notizen';
+  }
+
   private growNote(area: HTMLTextAreaElement) {
-    // The popup must stay in the part of the screen that a keyboard cannot cover.
-    // Measure against the full height, not innerHeight: when the keyboard opens,
-    // innerHeight itself already shrinks on Android.
-    const ceiling = this.baselineViewportHeight() * (this.usesTouchLayout() ? .38 : .55);
+    // Keep the popup inside the area that neither safe areas nor the keyboard can cover.
     const popup = area.closest<HTMLElement>('.sm-note-popup');
-    let overhead = 124;
+    const bounds = this.notePopupBounds(0, 0);
+    const ceiling = Math.max(110, bounds.bottomLimit - bounds.minY - 8);
+    if (popup) popup.style.maxHeight = ceiling + 'px';
+    let overhead = 112;
     if (popup) {
-      const head = popup.querySelector('.sm-note-head')?.getBoundingClientRect().height ?? 0;
-      const actions = popup.querySelector('.sm-note-actions')?.getBoundingClientRect().height ?? 0;
+      const headEl = popup.querySelector<HTMLElement>('.sm-note-head');
+      const actionsEl = popup.querySelector<HTMLElement>('.sm-note-actions');
+      const headRect = headEl?.getBoundingClientRect();
+      const actionsRect = actionsEl?.getBoundingClientRect();
+      const head = headRect?.height ?? 0;
+      const actions = actionsRect?.height ?? 0;
       const popupStyle = this.win.getComputedStyle(popup);
       const areaStyle = this.win.getComputedStyle(area);
-      overhead = head + actions
+      const sameRow = !!(headRect && actionsRect &&
+        headRect.top < actionsRect.bottom && actionsRect.top < headRect.bottom);
+      const chrome = sameRow
+        ? Math.max(head, actions) + (parseFloat(popupStyle.rowGap) || 0)
+        : head + actions + (actionsEl ? (parseFloat(this.win.getComputedStyle(actionsEl).marginTop) || 0) : 0);
+      overhead = chrome
         + (parseFloat(popupStyle.paddingTop) || 0) + (parseFloat(popupStyle.paddingBottom) || 0)
+        + (parseFloat(popupStyle.borderTopWidth) || 0) + (parseFloat(popupStyle.borderBottomWidth) || 0)
         + (parseFloat(areaStyle.marginTop) || 0) + (parseFloat(areaStyle.marginBottom) || 0);
     }
-    const max = Math.max(72, Math.round(ceiling - overhead));
+    const max = Math.max(36, Math.floor(ceiling - overhead));
     area.style.height = 'auto';
     area.style.height = Math.min(area.scrollHeight + 2, max) + 'px';
   }
@@ -534,6 +588,7 @@ class Stage extends Component {
     const visible = this.visibleViewportHeight();
     const full = this.baselineViewportHeight();
     const inset = Math.max(0, full - visible);
+    const safe = this.safeInsets();
     // On touch devices the visual viewport does not shrink reliably for the
     // on-screen keyboard (iOS overlays it), so reserve the larger of the measured
     // inset and a conservative share of the full height. Taking the bottom limit
@@ -542,11 +597,11 @@ class Stage extends Component {
     // visible area is usable (no double subtraction).
     const covered = this.usesTouchLayout() ? Math.max(inset, Math.round(full * .55)) : 0;
     const bottomLimit = Math.min(visible, full - covered);
-    const minX = 8;
-    const minY = 8;
+    const minX = safe.left + 8;
+    const minY = safe.top + 8;
     return {
-      minX, minY,
-      maxX: Math.max(minX, this.win.innerWidth - width - 8),
+      minX, minY, bottomLimit,
+      maxX: Math.max(minX, this.win.innerWidth - safe.right - width - 8),
       maxY: Math.max(minY, bottomLimit - height - 8)
     };
   }
@@ -616,10 +671,22 @@ class Stage extends Component {
       this.growNote(input);
       this.reclampNotePopup();
       this.pendingLayout = true;
-      if (!this.noteConflicts.has(id)) this.scheduleNote(id);
+      if (this.noteConflicts.has(id)) return;
+      if (normalizeNoteValue(input.value) === (this.noteSaved.get(id) ?? '')) {
+        const pending = this.noteTimers.get(id);
+        if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
+        this.setNoteStatus(id, '');
+      } else {
+        this.scheduleNote(id);
+      }
     });
-    // Keep Tab inside the modal popup (textarea and Fertig cycle).
+    // Keep Tab inside the modal popup (textarea and Fertig cycle), and support Mod+Enter to close.
     popup.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        this.closeNoteEditor();
+        return;
+      }
       if (e.key !== 'Tab') return;
       const focusable = Array.from(popup.querySelectorAll<HTMLElement>('textarea,button:not(:disabled)'));
       if (!focusable.length) return;
@@ -699,8 +766,10 @@ class Stage extends Component {
     const pending = this.noteTimers.get(id);
     if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
     this.noteValues.set(id, value);
-    if (!this.noteConflicts.has(id) &&
-        normalizeNoteValue(value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
+    if (!this.noteConflicts.has(id)) {
+      if (normalizeNoteValue(value) !== (this.noteSaved.get(id) ?? '')) void this.saveNote(id);
+      else this.setNoteStatus(id, '');
+    }
     if (box) void this.previewNote(id, box, value);
     if (returnFocus && box?.isConnected) box.focus({ preventScroll: true });
   }
@@ -754,7 +823,10 @@ class Stage extends Component {
     }
     const normalized = normalizeNoteValue(value);
     if (box.dataset.smPreview === normalized && box.querySelector('.sm-note-view')) {
-      if (this.groups && this.pendingLayout && !this.editingNote) this.layout();
+      if (this.groups && this.pendingLayout && !this.editingNote) {
+        this.pendingLayout = false;
+        this.layout();
+      }
       return;
     }
     const view = this.doc.createElement('div');
@@ -794,14 +866,14 @@ class Stage extends Component {
       defs: Map<string, ReturnType<typeof noteDefs>[number]>, seen: Set<string>) {
     if (!this.prefs.notes) return;
     for (const callout of Array.from(group.querySelectorAll<HTMLElement>('.callout[data-callout]'))) {
-      const match = /^notiz-([a-z0-9_-]+)$/i.exec(callout.dataset.callout ?? '');
+      const match = /^notiz-([\p{L}\p{N}_-]+)$/iu.exec(callout.dataset.callout ?? '');
       if (!match) continue;
       const id = match[1].toLowerCase();
       if (seen.has(id)) continue;
       seen.add(id);
       const def = defs.get(id);
       if (!def) continue;
-      const label = def.label;
+      const label = this.plainNoteLabel(def.label);
       this.noteLabels.set(id, label);
       if (!this.noteValues.has(id)) {
         this.noteValues.set(id, def.initial);
@@ -916,6 +988,68 @@ class Stage extends Component {
       normalizeNoteValue(this.noteValues.get(id) ?? '') !== (this.noteSaved.get(id) ?? '');
   }
 
+  private unsavedNoteIds(): string[] {
+    if (!this.prefs.notes) return [];
+    const ids: string[] = [];
+    for (const id of this.noteValues.keys()) {
+      const value = normalizeNoteValue(this.noteValues.get(id) ?? '');
+      const saved = this.noteSaved.get(id) ?? '';
+      if (value !== saved) ids.push(id);
+    }
+    return ids;
+  }
+
+  private dismissUnsavedDialog() {
+    this.unsavedDialog?.remove();
+    this.unsavedDialog = undefined;
+  }
+
+  private showUnsavedDialog(ids: string[], state: Resume) {
+    this.dismissUnsavedDialog();
+    const layer = this.root.createDiv('sm-note-layer sm-unsaved-layer');
+    layer.createDiv('sm-note-backdrop').addEventListener('click', () => this.dismissUnsavedDialog());
+    const dialog = layer.createDiv('sm-unsaved-dialog');
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const title = dialog.createDiv({ cls: 'sm-unsaved-title', text: 'Nicht gespeicherte Notizen' });
+    title.id = 'sm-unsaved-title';
+    dialog.setAttribute('aria-labelledby', title.id);
+    const names = ids.map(id => `„${this.noteLabels.get(id) ?? id}“`).join(', ');
+    const hasConflict = ids.some(id => this.noteConflicts.has(id));
+    dialog.createEl('p', {
+      cls: 'sm-unsaved-text',
+      text: hasConflict
+        ? `${names} wurde außerhalb geändert oder konnte nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`
+        : `${names} konnte nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`
+    });
+    const actions = dialog.createDiv('sm-unsaved-actions');
+    const copy = button(actions, 'Text kopieren', () => {
+      const text = ids.map(id => {
+        const label = this.noteLabels.get(id) ?? id;
+        return `${label}:\n${this.noteValues.get(id) ?? ''}`;
+      }).join('\n\n---\n\n');
+      const clip = this.win.navigator?.clipboard;
+      if (clip?.writeText) {
+        void clip.writeText(text).then(
+          () => new Notice('Notiztext kopiert.'),
+          () => new Notice('Kopieren nicht möglich. Bitte Text manuell markieren.')
+        );
+      } else {
+        new Notice('Zwischenablage nicht verfügbar. Bitte Text manuell markieren.');
+      }
+    });
+    const back = button(actions, 'Zurück', () => this.dismissUnsavedDialog());
+    const discard = button(actions, 'Trotzdem beenden', () => {
+      this.dismissUnsavedDialog();
+      this.close(state);
+    });
+    discard.classList.add('is-danger');
+    copy.classList.add('is-secondary');
+    back.classList.add('sm-note-done');
+    this.unsavedDialog = layer;
+    back.focus({ preventScroll: true });
+  }
+
   private async flushNotes() {
     for (const id of Array.from(this.noteValues.keys())) {
       const pending = this.noteTimers.get(id);
@@ -972,10 +1106,12 @@ class Stage extends Component {
       entry.createSpan({ text: String(i + 1) });
       entry.createSpan({ text: prefix + (excerpt || '—') });
     });
-    button(this.drawer, 'Beenden …', () => {
+    this.exitButton = button(this.drawer, 'Beenden …', () => {
       this.panel();
       this.requestExit();
-    }).addClass('sm-exit');
+    });
+    this.exitButton.addClass('sm-exit');
+    this.syncExitButton();
     const last = this.pages.length - 1;
     const fallback = hadPages ? Math.round(ratio * last) : Math.min(saved.index, last);
     const pageIndex = anchor ? this.pages.findIndex(page => page.includes(anchor)) : fallback;
@@ -989,6 +1125,11 @@ class Stage extends Component {
 
   private excerpt(block: Block) {
     const el = block.el;
+    if (el.matches('.sm-note')) {
+      const title = el.querySelector('.sm-note-title')?.textContent?.trim() ?? '';
+      const body = el.querySelector('.sm-note-view')?.textContent?.trim() ?? '';
+      return [title, body].filter(Boolean).join(' · ');
+    }
     const title = el.matches('.sm-bible') ? el.querySelector('.callout-title-inner') : el.querySelector('.sm-bible .callout-title-inner');
     return title?.textContent?.trim() || el.textContent?.trim() ||
       el.querySelector('img')?.getAttribute('alt') || '';
@@ -1027,7 +1168,16 @@ class Stage extends Component {
     if (this.editingNote) return;
     if (this.closeReader) {
       this.closeReader();
-      this.go(this.index + direction);
+      const el = this.content;
+      if (el && this.groups) {
+        const remaining = direction > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop;
+        if (remaining > 0.5) {
+          el.scrollTop += direction * Math.max(1, Math.round(el.clientHeight * .85));
+          this.updateScroll();
+          return;
+        }
+      }
+      this.go(this.index + direction, direction < 0 ? Infinity : 0);
       return;
     }
     const el = this.content;
@@ -1100,9 +1250,20 @@ class Stage extends Component {
     const scope = new Scope(this.app.scope);
     scope.register(null, null, e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.view && e.view !== this.win)) return;
+      if (e.isComposing || (e as KeyboardEvent & { keyCode?: number }).keyCode === 229) return;
+      if (this.unsavedDialog) {
+        if (e.key === 'Escape' && !e.repeat) { this.dismissUnsavedDialog(); return false; }
+        if (['Home','End',' ','PageUp','PageDown','ArrowLeft','ArrowRight'].includes(e.key)) return false;
+        return;
+      }
       const focused = this.doc.activeElement as HTMLElement | null;
       if (this.editingNote && e.key === 'Escape') { this.closeNoteEditor(); return false; }
       if (focused?.matches('textarea')) return;
+      // Keep page-turning shortcuts from acting behind an open Aa menu or outline drawer.
+      if (this.active) {
+        if (e.key === 'Escape' && !e.repeat) { this.panel(); return false; }
+        return;
+      }
       // A focused note box handles Enter/Space itself (opens the popup) instead
       // of turning the page.
       if ((e.key === 'Enter' || e.key === ' ') && focused?.matches('.sm-note')) return;
@@ -1258,10 +1419,13 @@ class Stage extends Component {
       start = undefined;
       if (!first || this.active || first.pointerId !== e.pointerId) return;
       const dx = e.clientX - first.clientX, dy = e.clientY - first.clientY;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      const hasSelection = !!this.win.getSelection()?.toString();
+      const canSwipe = !hasSelection && (e.pointerType !== 'mouse' ||
+        !!(first.target as Element).closest('img,.image-embed,.callout'));
+      if (canSwipe && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         swiped = true;
         this.step(dx < 0 ? 1 : -1);
-      } else if (!this.closeReader && !(first.target as Element).closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
+      } else if (!hasSelection && !this.closeReader && !(first.target as Element).closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
         const edge = edgeDirection(first, e.clientX, e.clientY, e.timeStamp);
         if (edge) {
           swiped = true;

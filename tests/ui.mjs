@@ -785,6 +785,128 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await smaller.isDisabled(),true);
     assert.equal(await page.evaluate(()=>getComputedStyle(plugin.stage.root).getPropertyValue('--sm-size').trim()),'10px');
     await page.evaluate(()=>plugin.close());
+    // Regression checks for audit fixes (safe areas, note popup sizing, keyboard guards, conflicts, IME, duration comma, Unicode ID).
+    await page.evaluate(()=>{
+      window.noteSource='## A\n\n> [!notiz-übung] **Wichtige** Fragen\n> Bisher\n\n## B\n\nEnde';
+      const callout=(type,title,text)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><p>${text}</p></div></div>`;
+      window.fixture='<h2>A</h2>'+callout('notiz-übung','**Wichtige** Fragen','Bisher')+'<h2>B</h2><p>Ende</p>';
+      plugin.app.vault.process=async(file,fn)=>{window.noteSource=fn(window.noteSource);return window.noteSource};
+      plugin.app.workspace.getActiveViewOfType=()=>({file:{path:'AuditReg.md'},containerEl:document.body,editor:{getValue:()=>window.noteSource}});
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{duration:'2,5',breaks:'h2',stage:{notes:true,preview:true}}});
+      plugin.settings.prefs.notes=true;
+      openStage();
+    });
+    await check();
+    assert.equal(await page.locator('.sm-clock').evaluate(el=>el.children[1].textContent),'02:30');
+    assert.equal(await page.locator('.sm-note-title').textContent(),'Wichtige Fragen');
+    const regChecks = await page.evaluate(async()=>{
+      const s=plugin.stage;
+      // 1. Unique IDs & aria-labelledby resolution
+      s.panel(s.menu);
+      s.menu.querySelector('details').open=true;
+      const ids=Array.from(document.querySelectorAll('[id]')).map(el=>el.id);
+      const dupes=ids.filter((id,i)=>ids.indexOf(id)!==i);
+      const clockGroupLabel=document.getElementById(s.menu.querySelector('.sm-clock-modes').getAttribute('aria-labelledby'))?.textContent;
+      // 2. Keyboard navigation blocked behind open menu (incl. Space on <summary>)
+      const cb=window.stageScope.callbacks[0];
+      const startPage=s.index;
+      cb({key:'ArrowRight',view:window});
+      s.menu.querySelector('summary').focus();
+      cb({key:' ',view:window});
+      const movedBehindMenu=s.index!==startPage;
+      s.panel();
+      // 3. Mouse drag on paragraph must not turn page
+      const p=document.createElement('p');p.textContent='Text';s.content.append(p);
+      p.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,pointerType:'mouse',pointerId:1,clientX:250,clientY:200}));
+      p.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,isPrimary:true,pointerType:'mouse',pointerId:1,clientX:120,clientY:200}));
+      const mouseDraggedPage=s.index!==startPage;
+      p.remove();
+      // 4. Excerpt excludes note status
+      s.setNoteStatus('übung','Gespeichert');
+      s.layout();
+      const drawerTexts=Array.from(s.drawer.querySelectorAll('button')).map(b=>b.textContent);
+      const statusLeaked=drawerTexts.some(t=>t.includes('Gespeichert'));
+      // 5. pendingLayout resets on previewNote cache hit
+      const box=s.content.querySelector('.sm-note');
+      s.pendingLayout=true;
+      await s.previewNote('übung',box,s.noteValues.get('übung'));
+      const pendingLeaked=s.pendingLayout;
+      // 6. Revert-to-saved clears "…"
+      s.openNoteEditor('übung',box);
+      const input=document.querySelector('.sm-note-popup textarea');
+      input.value='Bisher plus';
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.value='Bisher';
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      s.closeNoteEditor();
+      const stuckStatus=box.querySelector('.sm-note-status').textContent;
+      // 7. IME Escape ignored + requestExit closes popup first + Mod+Enter closes popup
+      s.openNoteEditor('übung',box);
+      cb({key:'Escape',isComposing:true,view:window});
+      const imeClosed=!document.querySelector('.sm-note-popup');
+      s.requestExit();
+      const exitClosedPopup=!document.querySelector('.sm-note-popup') && !s.zen.querySelector('.is-confirming');
+      s.openNoteEditor('übung',box);
+      document.querySelector('.sm-note-popup').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true,bubbles:true,cancelable:true}));
+      const modEnterClosed=!document.querySelector('.sm-note-popup');
+      // 8. Conflict exit opens unsaved dialog
+      window.noteSource=window.noteSource.replace('Bisher','Anders');
+      s.openNoteEditor('übung',box);
+      document.querySelector('.sm-note-popup textarea').value='Wichtig';
+      document.querySelector('.sm-note-popup textarea').dispatchEvent(new Event('input',{bubbles:true}));
+      await s.saveNote('übung');
+      s.closeNoteEditor();
+      s.requestExit();s.requestExit();
+      await new Promise(r=>setTimeout(r,20));
+      const unsavedDialog=!!document.querySelector('.sm-unsaved-dialog') && !!plugin.stage;
+      s.dismissUnsavedDialog();
+      // 9. Locked drawer exit label
+      s.lock(true);
+      const lockedLabel=s.drawer.querySelector('.sm-exit')?.textContent;
+      s.lock(false);
+      return {dupes,clockGroupLabel,movedBehindMenu,mouseDraggedPage,statusLeaked,pendingLeaked,stuckStatus,imeClosed,exitClosedPopup,modEnterClosed,unsavedDialog,lockedLabel};
+    });
+    assert.deepEqual(regChecks.dupes,[]);
+    assert.equal(regChecks.clockGroupLabel,'Uhr');
+    assert.equal(regChecks.movedBehindMenu,false);
+    assert.equal(regChecks.mouseDraggedPage,false);
+    assert.equal(regChecks.statusLeaked,false);
+    assert.equal(regChecks.pendingLeaked,false);
+    assert.equal(regChecks.stuckStatus,'');
+    assert.equal(regChecks.imeClosed,false);
+    assert.equal(regChecks.exitClosedPopup,true);
+    assert.equal(regChecks.modEnterClosed,true);
+    assert.equal(regChecks.unsavedDialog,true);
+    assert.equal(regChecks.lockedLabel,'Beenden (gesperrt)');
+    // 10. Touch safe-area bounds, min 16px input font size, and 52px / landscape Fertig visibility
+    await page.setViewportSize({width:393,height:852});
+    const safeCheck = await page.evaluate(()=>{
+      const s=plugin.stage;
+      s.root.style.setProperty('--sm-top','59px');
+      s.root.style.setProperty('--sm-left','0px');
+      s.root.style.setProperty('--sm-right','0px');
+      s.root.style.setProperty('--sm-size','12px');
+      s.notePopupPosition={left:0,top:0};
+      s.openNoteEditor('übung',s.content.querySelector('.sm-note'));
+      const p1=document.querySelector('.sm-note-popup').getBoundingClientRect();
+      const inputFs=parseFloat(getComputedStyle(document.querySelector('.sm-note-popup textarea')).fontSize);
+      s.closeNoteEditor();
+      s.root.style.setProperty('--sm-size','52px');
+      s.notePopupPosition=undefined;
+      s.openNoteEditor('übung',s.content.querySelector('.sm-note'));
+      const ta=document.querySelector('.sm-note-popup textarea');
+      ta.value='Zeile 1\nZeile 2\nZeile 3\nZeile 4\nZeile 5';
+      ta.dispatchEvent(new Event('input',{bubbles:true}));
+      const p2=document.querySelector('.sm-note-popup').getBoundingClientRect();
+      const done2=document.querySelector('.sm-note-done').getBoundingClientRect();
+      s.closeNoteEditor();
+      return {top:p1.top,inputFs,doneInside:done2.bottom<=p2.bottom+1,aboveKb:done2.bottom<=852-336};
+    });
+    assert.ok(safeCheck.top>=59,'popup intruded safe top: '+safeCheck.top);
+    assert.ok(safeCheck.inputFs>=16,'touch textarea font-size < 16px: '+safeCheck.inputFs);
+    assert.equal(safeCheck.doneInside,true);
+    assert.equal(safeCheck.aboveKb,true);
+    await page.evaluate(()=>plugin.close());
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, manuscript-only cards and lock passed');
   } finally {await browser.close()}

@@ -7,7 +7,7 @@ export interface NoteDef {
   bodyEnd: number;
 }
 
-const headerPattern = /^ {0,3}>\s*\[!notiz-([A-Za-z0-9_-]+)\]([+-]?)\s*(.*?)\s*$/;
+const headerPattern = /^ {0,3}>\s*\[!notiz-([\p{L}\p{N}_-]+)\]([+-]?)\s*(.*?)\s*$/u;
 const bodyPattern = /^ {0,3}> ?(.*)$/;
 const fencePattern = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
@@ -93,7 +93,7 @@ export function replaceNoteBody(markdown: string, id: string, value: string): st
   const def = noteDefs(markdown).find(item => item.id === id.toLowerCase());
   if (!def) return null;
   const lines = markdown.split('\n');
-  const eol = markdown.includes('\r\n') ? '\r' : '';
+  const eol = lines[def.header]?.endsWith('\r') ? '\r' : '';
   const normalized = normalizeNoteValue(value);
   const body = normalized ? normalized.split('\n').map(line => (line ? `> ${line}` : '>') + eol) : [];
   lines.splice(def.bodyStart, def.bodyEnd - def.bodyStart, ...body);
