@@ -74,7 +74,7 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
         if (!ref) continue;
         // A comma lists discrete verses here, even when a companion treats it as a range.
         const useCompanion = () => !ref.folder && ref.ranges.length === 1 &&
-          !!el.querySelector('.jw-scripture-embed:not(.is-missing)');
+          !!el.querySelector('.bsc-scripture-embed:not(.is-missing)');
         if (useCompanion()) continue;
         const body = group.ownerDocument.createElement('div');
         body.className = 'sm-verses';

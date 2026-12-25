@@ -140,10 +140,10 @@ for(const engine of [webkit,chromium]) {
       const s=plugin.stage;
       const before=s.pages;
       window.didReflow=()=>before!==s.pages;
-      s.content.querySelector('.internal-embed').innerHTML='<div class="jw-scripture-embed"><div class="jw-embed-body"><span class="jw-embed-vnum">10</span>Ein Vers.</div></div>';
+      s.content.querySelector('.internal-embed').innerHTML='<div class="bsc-scripture-embed"><div class="bsc-embed-body"><span class="bsc-embed-vnum">10</span>Ein Vers.</div></div>';
     });
     await page.waitForFunction(()=>didReflow());
-    assert.equal(await page.locator('.jw-embed-body').evaluate(el=>getComputedStyle(el).fontSize===getComputedStyle(plugin.stage.content).fontSize),true);
+    assert.equal(await page.locator('.bsc-embed-body').evaluate(el=>getComputedStyle(el).fontSize===getComputedStyle(plugin.stage.content).fontSize),true);
     assert.equal(await page.locator('.sm-read').count(),0);
     assert.equal(await page.locator('.sm-cue').count(),1);
     assert.equal(await page.locator('.sm-clock').evaluate(el=>el.children[1].textContent),'00:00');

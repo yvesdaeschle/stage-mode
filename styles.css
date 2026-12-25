@@ -877,11 +877,11 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .sm-bible .internal-embed + br,
 .stage-mode-overlay .sm-bible .markdown-embed-title,
 .stage-mode-overlay .sm-bible .markdown-embed-link,
-.stage-mode-overlay .sm-bible .jw-scripture-embed:not(.is-missing) :is(.jw-embed-meta,.jw-embed-footer) {
+.stage-mode-overlay .sm-bible .bsc-scripture-embed:not(.is-missing) :is(.bsc-embed-meta,.bsc-embed-footer) {
   display:none;
 }
-.stage-mode-overlay .sm-bible .jw-scripture-embed:not(.is-missing),
-.stage-mode-overlay .sm-bible .jw-embed-body {
+.stage-mode-overlay .sm-bible .bsc-scripture-embed:not(.is-missing),
+.stage-mode-overlay .sm-bible .bsc-embed-body {
   margin:0;
   padding:0;
   border:0;
@@ -889,7 +889,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   color:var(--sm-ink);
   background:transparent;
 }
-.stage-mode-overlay .sm-bible .jw-embed-vnum {
+.stage-mode-overlay .sm-bible .bsc-embed-vnum {
   display:inline;
   position:static;
   font: bold .72em/1 sans-serif;
@@ -912,7 +912,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 
 .stage-mode-overlay .stage-mode-content .callout.sm-reading { --sm-accent:var(--sm-green); }
 .stage-mode-overlay .sm-read-prefix > .callout-title .callout-title-inner::before { content:"LIES · "; }
-.stage-mode-overlay .sm-bible .jw-embed-vnum { color:var(--sm-accent); }
+.stage-mode-overlay .sm-bible .bsc-embed-vnum { color:var(--sm-accent); }
 .stage-mode-overlay .sm-bible .internal-embed + .internal-embed,
 .stage-mode-overlay .sm-bible .internal-embed + br + .internal-embed { margin-top:.4em; }
 .stage-mode-overlay .sm-zoom { cursor:zoom-in; }
