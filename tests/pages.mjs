@@ -152,7 +152,6 @@ assert.equal(sections('> [!notiz-a] A\n> Hallo\n> <!-- page -->\n> Welt', 'hybri
 assert.deepEqual(noteDefs('> [!notiz-übung] Übung\n> Text').map(d => [d.id, d.label, d.initial]), [['übung', 'Übung', 'Text']]);
 assert.equal(replaceNoteBody('Kopf\r\nZeile\n> [!notiz-a] A\n> alt\n', 'a', 'neu\nzwei'),
   'Kopf\r\nZeile\n> [!notiz-a] A\n> neu\n> zwei\n');
-console.log('Page tests passed');
 
 const items = [{top:0,height:60},{top:60,height:30,list:1},{top:90,height:30,list:1}];
 assert.deepEqual(paginate(items,'auto',100).map(p=>p.length),[1,2]);
@@ -169,6 +168,7 @@ const longList = [
   {top:135,height:45,list:2}
 ];
 assert.deepEqual(paginate(longList,'hybrid',100).map(p=>p.length),[5,2]);
+assert.deepEqual(paginate(longList,'auto',100).map(p=>p.length),[5,2]);
 // A list directly under H2 whose items fit alone but exceed limit with H2 must split cleanly (no forced scroll).
 const listUnderH2 = [
   {top:0,height:30,heading:2},
@@ -191,3 +191,48 @@ assert.deepEqual(paginate([
   {top:30,height:20,keep:true},
   {top:50,height:70}
 ],'hybrid',100).map(p=>p.length),[2,1]);
+// Mid-page H3 + cue stays together with following content rather than orphaning H3 + cue.
+assert.deepEqual(paginate([
+  {top:0,height:30},
+  {top:30,height:30,heading:3},
+  {top:60,height:15,keep:true},
+  {top:75,height:65}
+],'hybrid',100).map(p=>p.length),[1,3]);
+// Consecutive cues stay together with their heading and following content (or stay on page under H2).
+assert.deepEqual(paginate([
+  {top:0,height:10},
+  {top:10,height:30,heading:3},
+  {top:40,height:15,keep:true},
+  {top:55,height:15,keep:true},
+  {top:70,height:50}
+],'hybrid',100).map(p=>p.length),[1,4]);
+assert.deepEqual(paginate([
+  {top:0,height:20,heading:2},
+  {top:20,height:15,keep:true},
+  {top:35,height:15,keep:true},
+  {top:50,height:60}
+],'hybrid',100).map(p=>p.length),[3,1]);
+// Heading directly after a leading H2 + cue run still carries with its own content.
+assert.deepEqual(paginate([
+  {top:0,height:20,heading:2},
+  {top:20,height:20,keep:true},
+  {top:40,height:20,heading:3},
+  {top:60,height:60}
+],'hybrid',100).map(p=>p.length),[2,2]);
+// A cue immediately before a short list moves with the whole list.
+assert.deepEqual(paginate([
+  {top:0,height:50},
+  {top:50,height:15,keep:true},
+  {top:65,height:30,list:5},
+  {top:95,height:30,list:5}
+],'hybrid',100).map(p=>p.length),[1,3]);
+// A cue immediately before a long list stays with the first items that fit.
+assert.deepEqual(paginate([
+  {top:0,height:60},
+  {top:60,height:20,keep:true},
+  {top:80,height:40,list:6},
+  {top:120,height:40,list:6},
+  {top:160,height:40,list:6}
+],'hybrid',100).map(p=>p.length),[1,3,1]);
+
+console.log('Page tests passed');

@@ -123,17 +123,19 @@ export function paginate(blocks: Block[], mode: Mode, limit: number, splitParts 
     if (page.length) pages.push(page);
     page = [];
   };
+  const automatic = mode === 'auto' || mode === 'hybrid';
   // Track each list's full vertical span so only short lists that fit on one
   // page stay together across a page break; long lists split where they overflow
   // instead of pulling earlier items off and leaving a nearly empty page behind.
   const listBottom = new Map<Element, number>();
-  for (const block of blocks) {
-    if (block.list) {
-      const bottom = block.top + block.height;
-      listBottom.set(block.list, Math.max(listBottom.get(block.list) ?? 0, bottom));
+  if (automatic) {
+    for (const block of blocks) {
+      if (block.list) {
+        const bottom = block.top + block.height;
+        listBottom.set(block.list, Math.max(listBottom.get(block.list) ?? 0, bottom));
+      }
     }
   }
-  const automatic = mode === 'auto' || mode === 'hybrid';
   for (const block of blocks) {
     const section = block.heading === 2 && (splitParts || mode === 'h2' || mode === 'hybrid');
     if (block.start || (section && !(page.length === 1 && page[0].heading === 1))) flush();
@@ -155,18 +157,19 @@ export function paginate(blocks: Block[], mode: Mode, limit: number, splitParts 
       }
       // Keep trailing headings and standalone cues with their following content.
       if (cut === page.length) {
-        while (cut > 0) {
-          const prev = page[cut - 1];
-          if (prev.heading) {
-            cut--;
-          } else if (prev.keep && block.top + block.height - prev.top <= limit) {
-            let candidate = cut - 1;
-            while (candidate > 0 && page[candidate - 1].heading) candidate--;
-            if (candidate > 0 && block.top + block.height - page[candidate].top <= limit) cut = candidate;
-            else break;
-          } else {
-            break;
-          }
+        const end = block.top + block.height;
+        let candidate = cut;
+        while (candidate > 0) {
+          const prev = page[candidate - 1];
+          if (prev.heading || (prev.keep && end - prev.top <= limit)) candidate--;
+          else break;
+        }
+        if (candidate > 0) {
+          cut = candidate;
+        } else {
+          // Avoid pulling a leading heading + cue run into a scrolling page;
+          // carry only directly trailing headings with the overflowing block.
+          while (cut > 0 && page[cut - 1].heading) cut--;
         }
       }
       const carry = page.splice(cut);
