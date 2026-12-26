@@ -94,6 +94,31 @@ export async function testPresentation(page, check) {
   await page.locator('.sm-jump button').tap();
   assert.equal(await page.evaluate(()=>plugin.stage.manuscript.index),0);
   assert.equal(await remaining.textContent(),'Abschnitt 02:00');
+  await counter.focus();
+  await page.keyboard.press('Shift+Enter');
+  assert.equal(await field.evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.type('2');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>plugin.stage.manuscript.index),1);
+
+  // Use Chromium's native touch sequence. Mouse events alone miss the
+  // compatibility mousedown that can move focus away after a long touch.
+  if(page.context().browser().browserType().name()==='chromium') {
+    const cdp=await page.context().newCDPSession(page);
+    try {
+      const {x,y,width,height}=await counter.boundingBox();
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',
+        touchPoints:[{x:x+width/2,y:y+height/2,id:1}]});
+      await field.waitFor({state:'visible',timeout:3500});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      assert.equal(await field.evaluate(el=>el===document.activeElement),true);
+      // Typing without fill() ensures the test itself never refocuses the field.
+      await page.keyboard.type('3');
+      await page.locator('.sm-jump button').tap();
+      assert.equal(await page.evaluate(()=>plugin.stage.manuscript.index),2);
+      assert.equal(await field.isVisible(),false);
+    } finally { await cdp.detach(); }
+  }
   await page.evaluate(()=>plugin.close());
 
   await page.evaluate(({source,rendered})=>{

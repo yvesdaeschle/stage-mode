@@ -72,6 +72,13 @@ export function setupOutline(stage: Stage) {
   for (const event of ['pointerup','pointerleave','pointercancel'] as const)
     stage.registerDomEvent(counter, event, cancel);
   stage.registerDomEvent(win, 'blur', cancel);
+  // The drawer makes the counter inert. A synthetic mousedown on the overlay
+  // after touchend would blur the input before the click guard below can run.
+  stage.registerDomEvent(counter, 'touchend', e => {
+    if (!consumed || stage.active !== drawer) return;
+    e.preventDefault();
+    input.focus({ preventScroll: true });
+  }, { passive: false });
   // A touch release can land on the newly opened drawer instead of the counter.
   stage.registerDomEvent(stage.root, 'pointerdown', () => { consumed = false; }, true);
   stage.registerDomEvent(stage.root, 'click', e => {
