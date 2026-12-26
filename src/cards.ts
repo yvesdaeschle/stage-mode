@@ -12,15 +12,20 @@ function cueHits(text: string): Hit[] {
   return [...text.matchAll(cue)].map(m => ({ index: m.index, length: m[0].length, cls: 'sm-cue', label: m[1] }));
 }
 
-const lies = /\bLies[ \t\u00a0\u2009\u202f]+$/i;
+const lies = /(?:^|[^\p{L}\p{N}\p{M}_])(Lies[ \t\u00a0\u2009\u202f]+)$/iu;
 
 // „Lies “ right before a passage belongs to it and is emphasised with it.
 function bibleHits(text: string): Hit[] {
   return findPassages(text).map(({ index, text: found }) => {
-    const prefix = lies.exec(text.slice(Math.max(0, index - 12), index));
-    return prefix
-      ? { index: index - prefix[0].length, length: prefix[0].length + found.length, cls: 'sm-read' }
-      : { index, length: found.length, cls: 'sm-verse' };
+    const sliceStart = Math.max(0, index - 16);
+    const prefix = lies.exec(text.slice(sliceStart, index));
+    if (prefix) {
+      const start = index - prefix[1].length;
+      if (start === 0 || !/[\p{L}\p{N}\p{M}_]/u.test(text[start - 1])) {
+        return { index: start, length: prefix[1].length + found.length, cls: 'sm-read' };
+      }
+    }
+    return { index, length: found.length, cls: 'sm-verse' };
   });
 }
 
@@ -30,12 +35,13 @@ function decorate(node: HTMLElement, find: (text: string) => Hit[]) {
   const texts: Text[] = [];
   while (walker.nextNode()) {
     const text = walker.currentNode as Text;
-    if (!text.parentElement?.closest('pre,code,a,button,svg,math,.math,.callout,.internal-embed')) texts.push(text);
+    if (!text.parentElement?.closest('pre,code,a,button,svg,math,.math,.callout,.internal-embed,.sm-cue,.sm-verse,.sm-read')) texts.push(text);
   }
   for (const text of texts) {
     let pos = 0;
     const frag = doc.createDocumentFragment();
     for (const hit of find(text.data)) {
+      if (hit.index < pos) continue;
       frag.append(text.data.slice(pos, hit.index));
       const tag = doc.createElement('span');
       tag.className = hit.cls;
@@ -82,13 +88,12 @@ export function cards(group: HTMLElement, prefs: Options) {
       if (ref) inner.textContent = ref;
     }
     const label = (inner ?? title).textContent?.trim() ?? '';
-    const reading = type === 'lesen' || /^lies\s/i.test(label);
+    const reading = type === 'lesen' || /^(?:lies|read)\s/i.test(label);
     el.classList.add('sm-bible');
     el.classList.toggle('sm-reading', reading);
     if (reading && !/^(?:lies|read)\s/i.test(label)) {
       el.classList.add('sm-read-prefix');
-      const innerEl = title.querySelector<HTMLElement>('.callout-title-inner');
-      if (innerEl) innerEl.dataset.readPrefix = messages().readPrefix;
+      if (inner) inner.dataset.readPrefix = messages().readPrefix;
     }
     const icon = title.querySelector<HTMLElement>('.callout-icon');
     if (icon) setIcon(icon, reading ? 'book-open' : 'book');

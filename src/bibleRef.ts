@@ -258,6 +258,9 @@ function readContinuations(text: string, from: number, book: BibleBook): { found
 const LIST_HEAD = new RegExp(`^${GAP}*,${GAP}*(\\d{1,3})`);
 const LIST_RANGE = new RegExp(`^${GAP}*${DASH}${GAP}*(\\d{1,3})`);
 const NOUN_AHEAD = new RegExp(`^${GAP}+\\p{Lu}`, 'u');
+const LETTER_AHEAD = new RegExp(`^${GAP}+\\p{L}`, 'u');
+const MAL_AHEAD = new RegExp(`^${GAP}+mal\\b`, 'u');
+const WORD_BEFORE = /[\p{L}\p{N}\p{M}_\]]/u;
 
 function extendList(text: string, from: number): number {
   let end = from;
@@ -305,8 +308,9 @@ function findSingleChapter(text: string, found: readonly Passage[]): Passage[] {
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(text)) !== null) {
     const from = m.index;
-    if (/[\w\]]/.test(text[from - 1] ?? '')) { pattern.lastIndex = from + 1; continue; }
-    if (spans.some(([a, b]) => a < from + m![0].length && b > from)) continue;
+    const matchLen = m[0].length;
+    if (WORD_BEFORE.test(text[from - 1] ?? '')) { pattern.lastIndex = from + 1; continue; }
+    if (spans.some(([a, b]) => a < from + matchLen && b > from)) continue;
     const designation = m[1];
     const book = parseReference(`${designation} 1:1`)?.book;
     if (!book || book.chapters !== 1) continue;
@@ -320,14 +324,14 @@ function findSingleChapter(text: string, found: readonly Passage[]): Passage[] {
     if (m[4] !== undefined && Number(m[4]) > start && Number(m[4]) <= last) end = Number(m[4]);
     else if (m[5] !== undefined && Number(m[5]) === start + 1) end = start + 1;
     else if (m[4] !== undefined || m[5] !== undefined) {
-      matched = matched.replace(RANGE_TAIL, '').replace(new RegExp(`${GAP}*[-–—‑]${GAP}*\\d{1,2}$`), '');
+      matched = matched.replace(RANGE_TAIL, '');
     }
     const behind = text.slice(from + matched.length, from + matched.length + 40);
-    if (wordLike(designation, book) && new RegExp(`^${GAP}+\\p{Lu}`, 'u').test(behind)) continue;
+    if (wordLike(designation, book) && NOUN_AHEAD.test(behind)) continue;
     // „Ob 3 von ihnen“ at a sentence start opens a clause.
     const opensSentence = /(?:^|\n|[.!?:]\s*)$/.test(text.slice(Math.max(0, from - 3), from));
-    if (/^ob$/i.test(designation) && opensSentence && new RegExp(`^${GAP}+\\p{L}`, 'u').test(behind)) continue;
-    if (wordLike(designation, book) && new RegExp(`^${GAP}+mal\\b`, 'u').test(behind)) continue;
+    if (/^ob$/i.test(designation) && opensSentence && LETTER_AHEAD.test(behind)) continue;
+    if (wordLike(designation, book) && MAL_AHEAD.test(behind)) continue;
     result.push({ index: from, text: matched, reference: { book, chapter: 1, startVerse: start, endVerse: end } });
   }
   return result;
@@ -345,7 +349,7 @@ export function findPassages(text: string): Passage[] {
   const pattern = getPlainPattern();
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(text)) !== null) {
-    if (/[\w\]]/.test(text[m.index - 1] ?? '')) { pattern.lastIndex = m.index + 1; continue; }
+    if (WORD_BEFORE.test(text[m.index - 1] ?? '')) { pattern.lastIndex = m.index + 1; continue; }
 
     // Only with a colon: ambiguous words and any stop-abbreviation („Abs. 6, 7“,
     // „Ca. 1,5“, „nach Rom. 12,5 Stunden“) are no references with a comma.

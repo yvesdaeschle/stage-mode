@@ -109,7 +109,7 @@ const sample = [
   '> Idee'
 ].join('\n');
 assert.deepEqual(noteDefs(sample).map(d => [d.id, d.label, d.initial]),
-  [['antworten', 'Fragen', 'Bisher\n\nZweite Zeile'], ['ideen', 'Notizen', 'Idee']]);
+  [['antworten', 'Fragen', 'Bisher\n\nZweite Zeile'], ['ideen', '', 'Idee']]);
 assert.equal(normalizeNoteValue('\n\n a \n\n'), ' a ');
 const replaced = replaceNoteBody(sample, 'ANTWORTEN', 'Neu\n\n> Zitat\n');
 assert.equal(replaced, [
@@ -145,6 +145,8 @@ assert.deepEqual(noteDefs('> [!notiz-alt+]\n> Alt').map(d => d.id), []);
 const crlf = '> [!notiz-a] A\r\n> alt\r\n\r\nText';
 assert.equal(noteDefs(crlf)[0].initial, 'alt');
 assert.deepEqual(noteDefs('---\r\n> [!notiz-fm] Nein\r\n---\r\n> [!notiz-a] A\r\n> x').map(d => [d.id, d.initial]), [['a', 'x']]);
+assert.deepEqual(noteDefs('---  \r\n> [!notiz-fm] Nein\r\n--- \t\r\n> [!notiz-a] A\r\n> x').map(d => [d.id, d.initial]), [['a', 'x']]);
+assert.deepEqual(sections('---  \nkey: 1\n--- \nA\n---\nB', 'hr').map(s => s.trim()), ['A', 'B']);
 assert.equal(replaceNoteBody(crlf, 'a', 'neu'), '> [!notiz-a] A\r\n> neu\r\n\r\nText');
 assert.equal(sections('> [!notiz-a] A\n> Hallo\n> <!-- page -->\n> Welt', 'hybrid').length, 1);
 assert.deepEqual(noteDefs('> [!notiz-übung] Übung\n> Text').map(d => [d.id, d.label, d.initial]), [['übung', 'Übung', 'Text']]);

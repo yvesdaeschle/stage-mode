@@ -25,7 +25,7 @@ export default class StageMode extends Plugin {
   private stage?: Stage;
   private recent = new Map<TFile, { state: Resume, expiry: number }>();
 
-  async onload() {
+  override async onload() {
     const savedData: unknown = await this.loadData();
     const prefs = options(isRecord(savedData) ? savedData : null);
     this.addSettingTab(new StageSettings(this.app, this, prefs, () => {
@@ -53,18 +53,24 @@ export default class StageMode extends Plugin {
       const session = { ...config };
       if (prior?.prefs && prior.baseline) {
         for (const key of keys) {
-          if (config[key] === prior.baseline[key]) (session as Record<string, unknown>)[key] = prior.prefs[key];
+          if (config[key] !== prior.baseline[key]) continue;
+          if (key === 'clock') session.clock = prior.prefs.clock;
+          else session[key] = prior.prefs[key];
         }
       }
-      this.stage = new Stage(this.app, file, view.editor.getValue(),
+      const stage = new Stage(this.app, file, view.editor.getValue(),
         view.containerEl.ownerDocument, saved?.state, session, state => {
+          if (this.stage !== stage) return;
           if (state) {
+            const prev = this.recent.get(file);
+            if (prev) window.clearTimeout(prev.expiry);
             const expiry = window.setTimeout(() => this.recent.delete(file), 5 * 60_000);
             this.recent.set(file, { state: { ...state, baseline: config }, expiry });
           }
           this.close();
         });
-      try { this.stage.load(); }
+      this.stage = stage;
+      try { stage.load(); }
       catch (error) {
         this.close();
         throw error;
@@ -79,7 +85,7 @@ export default class StageMode extends Plugin {
     this.stage = undefined;
   }
 
-  onunload() {
+  override onunload() {
     this.close();
     for (const saved of this.recent.values()) window.clearTimeout(saved.expiry);
     this.recent.clear();
@@ -87,8 +93,10 @@ export default class StageMode extends Plugin {
 }
 
 class Stage extends Component {
-  private win = this.doc.defaultView!;
+  private win = this.doc.defaultView ?? window;
   private prior = this.doc.activeElement as HTMLElement | null;
+  private unloaded = false;
+  private exiting = false;
   private root!: HTMLElement;
   private header!: HTMLElement;
   private aa!: HTMLButtonElement;
@@ -139,15 +147,21 @@ class Stage extends Component {
     private doc: Document, private resume: Resume | undefined, private prefs: Options,
     private close: (state?: Resume) => void) { super(); }
 
-  onload() {
+  override onload() {
     const t = messages();
     this.root = this.doc.body.createDiv('stage-mode-overlay');
     this.register(() => {
+      this.unloaded = true;
       for (const id of [this.hideId, this.confirmId, this.resizeId, ...this.noteTimers.values()]) this.win.clearTimeout(id);
       this.noteTimers.clear();
+      if (this.notePopupId && this.notePopupInput) this.noteValues.set(this.notePopupId, this.notePopupInput.value);
       this.dismissUnsavedDialog();
       void this.flushNotes();
       this.rendering = undefined;
+      this.closeReader = undefined;
+      this.editingNote = false;
+      this.notePopup = this.notePopupInput = this.notePopupStatus = this.notePopupBox = undefined;
+      this.notePopupId = undefined;
       this.root.remove();
       this.prior?.focus?.({ preventScroll: true });
     });
@@ -163,6 +177,22 @@ class Stage extends Component {
     this.progress = this.root.createDiv('sm-progress');
     this.menu = this.root.createDiv('sm-menu');
     this.drawer = this.root.createDiv('sm-drawer');
+    this.menu.id = 'sm-menu';
+    this.menu.tabIndex = -1;
+    this.menu.setAttribute('role', 'dialog');
+    this.menu.setAttribute('aria-modal', 'true');
+    const menuTitle = this.menu.createSpan({ cls: 'sm-sr-only', text: t.displayAndTalk });
+    menuTitle.id = 'sm-menu-title';
+    this.menu.setAttribute('aria-labelledby', menuTitle.id);
+    this.drawer.id = 'sm-drawer';
+    this.drawer.tabIndex = -1;
+    this.drawer.setAttribute('role', 'dialog');
+    this.drawer.setAttribute('aria-modal', 'true');
+    this.drawer.setAttribute('aria-labelledby', 'sm-drawer-title');
+    this.aa.setAttribute('aria-controls', this.menu.id);
+    this.aa.setAttribute('aria-expanded', 'false');
+    this.counter.setAttribute('aria-controls', this.drawer.id);
+    this.counter.setAttribute('aria-expanded', 'false');
 
     const fm = this.app.metadataCache.getFileCache(this.file)?.frontmatter;
     this.registerDomEvent(this.win, 'pagehide', () => {
@@ -206,14 +236,19 @@ class Stage extends Component {
       if (this.unsavedDialog) return this.dismissUnsavedDialog();
       if (this.editingNote) return this.closeNoteEditor();
       if (this.closeReader) return this.closeReader();
+      if (this.active) return this.panel();
       if (this.locked && this.prefs.exit) {
         new Notice(this.prefs.appearance ? t.unlockTopLeft : t.unlockInMenu);
         return;
       }
       if (this.confirmId && !this.zen.hidden) {
+        if (this.exiting) return;
+        this.exiting = true;
         this.cancelExit();
         const state = { ...this.snapshot(this.watch.read()), prefs: this.prefs };
         return void this.flushNotes().then(() => {
+          this.exiting = false;
+          if (this.unloaded) return;
           const unsaved = this.unsavedNoteIds();
           if (unsaved.length) this.showUnsavedDialog(unsaved, state);
           else this.close(state);
@@ -229,6 +264,7 @@ class Stage extends Component {
     const icons = ['list', 'log-out'];
     Array.from(this.zen.children).forEach((item, i) => {
       const icon = this.doc.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
       setIcon(icon, icons[i]);
       item.prepend(icon);
     });
@@ -245,11 +281,11 @@ class Stage extends Component {
       const requestExit = () => this.requestExit();
       let closing = false;
       const modal = new class extends Modal {
-        onOpen() {
+        override onOpen() {
           this.containerEl.addClass('stage-mode-modal');
           this.containerEl.append(root);
         }
-        close() {
+        override close() {
           if (closing) super.close();
           else requestExit();
         }
@@ -257,9 +293,47 @@ class Stage extends Component {
       this.register(() => { closing = true; modal.close(); });
       modal.open();
       this.root.focus();
+      this.hideNavigation();
     }
     this.inputs();
     void this.render();
+  }
+
+  private hideNavigation() {
+    // Obsidian's scroll-to-fullscreen hook also updates native mobile navigation bars.
+    const nav = (this.app as App & {
+      mobileNavbar?: { hideNavigation?: () => void; restoreNavigation?: () => void };
+    }).mobileNavbar;
+    if (!Platform.isMobile || typeof nav?.hideNavigation !== 'function' ||
+        typeof nav.restoreNavigation !== 'function') return;
+
+    const body = this.doc.body;
+    const hidden = () => body.classList.contains('is-hidden-nav');
+    const hide = () => {
+      try { nav.hideNavigation?.(); } catch { /* ignore internal API changes */ }
+    };
+    const wasHidden = hidden();
+    if (!wasHidden) hide();
+    if (!hidden()) return;
+
+    // Block Obsidian from briefly showing native iOS bars before the observer can re-hide them.
+    const hadOwn = Object.prototype.hasOwnProperty.call(nav, 'restoreNavigation');
+    const originalRestore = nav.restoreNavigation;
+    nav.restoreNavigation = () => {};
+
+    // Fallback if Obsidian toggles the class directly without calling restoreNavigation().
+    const observer = new MutationObserver(() => {
+      if (!hidden()) hide();
+    });
+    observer.observe(body, { attributes: true, attributeFilter: ['class'] });
+    this.register(() => {
+      observer.disconnect();
+      if (hadOwn) nav.restoreNavigation = originalRestore;
+      else Reflect.deleteProperty(nav, 'restoreNavigation');
+      if (!wasHidden) {
+        try { nav.restoreNavigation?.(); } catch { /* ignore internal API changes */ }
+      }
+    });
   }
 
   private tools() {
@@ -341,6 +415,7 @@ class Stage extends Component {
       text: protectedMenu ? t.unlockTalk : t.displayAndTalk });
     this.aa.removeAttribute('aria-label');
     this.clock.removeAttribute('title');
+    this.watch.refresh();
     this.syncExitButton();
   }
 
@@ -369,6 +444,7 @@ class Stage extends Component {
   }
 
   private async render() {
+    this.closeReader?.();
     // Capture before the old DOM is detached, including across rapid view changes.
     if (this.groups) this.resume = this.snapshot(this.watch.read());
     // An open note popup intentionally survives a re-render: it is a child of root,
@@ -601,6 +677,7 @@ class Stage extends Component {
     const head = popup.createDiv('sm-note-head');
     const icon = this.doc.createElement('span');
     icon.className = 'sm-note-icon';
+    icon.setAttribute('aria-hidden', 'true');
     setIcon(icon, 'pencil');
     const title = this.doc.createElement('span');
     title.className = 'sm-note-title';
@@ -628,6 +705,7 @@ class Stage extends Component {
     this.notePopupBox = box;
     this.notePopupReturnFocus = returnFocus;
     this.editingNote = true;
+    this.syncInert();
     this.prev.disabled = this.next.disabled = true;
     box.classList.add('sm-note-open');
 
@@ -724,6 +802,7 @@ class Stage extends Component {
     this.notePopupId = undefined;
     this.notePopupReturnFocus = false;
     this.editingNote = false;
+    this.syncInert();
     box?.classList.remove('sm-note-open');
     this.updateScroll();
     this.applyViewport();
@@ -771,9 +850,10 @@ class Stage extends Component {
     // barely changes), so an open note popup counts as keyboard-open there too.
     const keyboard = this.keyboardInset() > 120 || (this.editingNote && this.usesTouchLayout());
     if (keyboard !== this.root.classList.contains('sm-keyboard')) this.root.classList.toggle('sm-keyboard', keyboard);
-    const active = this.doc.activeElement as HTMLElement | null;
-    if (keyboard && active?.matches('textarea.sm-note-input')) this.growNote(active as HTMLTextAreaElement);
-    if (this.editingNote) this.reclampNotePopup();
+    if (this.editingNote) {
+      if (this.notePopupInput) this.growNote(this.notePopupInput);
+      this.reclampNotePopup();
+    }
   }
 
   private async previewNote(id: string, box: HTMLElement, value: string) {
@@ -860,6 +940,7 @@ class Stage extends Component {
       head.className = 'sm-note-head';
       const icon = this.doc.createElement('span');
       icon.className = 'sm-note-icon';
+      icon.setAttribute('aria-hidden', 'true');
       setIcon(icon, 'pencil');
       const title = this.doc.createElement('span');
       title.className = 'sm-note-title';
@@ -873,7 +954,7 @@ class Stage extends Component {
       head.append(icon, title, status);
       box.append(head);
       owner.registerDomEvent(box, 'click', e => {
-        if ((e.target as Element).closest('a')) return;
+        if (this.elementOf(e.target)?.closest('a')) return;
         if (this.win.getSelection()?.toString()) return; // let the user select and copy rendered text
         this.openNoteEditor(id, box);
       });
@@ -896,7 +977,7 @@ class Stage extends Component {
   }
 
   private scheduleNote(id: string) {
-    if (!this.prefs.notes || this.noteConflicts.has(id)) return;
+    if (this.unloaded || !this.prefs.notes || this.noteConflicts.has(id)) return;
     this.setNoteStatus(id, '…');
     const old = this.noteTimers.get(id);
     if (old !== undefined) this.win.clearTimeout(old);
@@ -938,14 +1019,19 @@ class Stage extends Component {
     }
     if (outcome === 'saved') {
       this.noteSaved.set(id, value);
-      if (normalizeNoteValue(this.noteValues.get(id) ?? '') !== value) this.scheduleNote(id);
-      else this.setNoteStatus(id, messages().saved);
+      this.source = replaceNoteBody(this.source, id, value) ?? this.source;
+      if (!this.unloaded) {
+        if (normalizeNoteValue(this.noteValues.get(id) ?? '') !== value) this.scheduleNote(id);
+        else this.setNoteStatus(id, messages().saved);
+      }
       return;
     }
     const t = messages();
     this.noteConflicts.add(id);
-    this.setNoteStatus(id, outcome === 'missing' ? t.notSavedMissing : t.notSavedConflict);
-    new Notice(t.noteConflictNotice(this.noteLabels.get(id) ?? id));
+    if (!this.unloaded) {
+      this.setNoteStatus(id, outcome === 'missing' ? t.notSavedMissing : t.notSavedConflict);
+      new Notice(t.noteConflictNotice(this.noteLabels.get(id) ?? id));
+    }
   }
 
   private noteDirty(id: string): boolean {
@@ -965,8 +1051,11 @@ class Stage extends Component {
   }
 
   private dismissUnsavedDialog() {
-    this.unsavedDialog?.remove();
+    if (!this.unsavedDialog) return;
+    this.unsavedDialog.remove();
     this.unsavedDialog = undefined;
+    this.syncInert();
+    if (!this.unloaded) this.root.focus({ preventScroll: true });
   }
 
   private showUnsavedDialog(ids: string[], state: Resume) {
@@ -982,9 +1071,10 @@ class Stage extends Component {
     dialog.setAttribute('aria-labelledby', title.id);
     const names = ids.map(id => `"${this.noteLabels.get(id) ?? id}"`).join(', ');
     const hasConflict = ids.some(id => this.noteConflicts.has(id));
+    const plural = ids.length > 1;
     dialog.createEl('p', {
       cls: 'sm-unsaved-text',
-      text: hasConflict ? t.unsavedConflictText(names) : t.unsavedFailedText(names)
+      text: hasConflict ? t.unsavedConflictText(names, plural) : t.unsavedFailedText(names, plural)
     });
     const actions = dialog.createDiv('sm-unsaved-actions');
     const copy = button(actions, t.copyText, () => {
@@ -1010,7 +1100,19 @@ class Stage extends Component {
     discard.classList.add('is-danger');
     copy.classList.add('is-secondary');
     back.classList.add('sm-note-done');
+    dialog.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled)'));
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = this.doc.activeElement;
+      if (e.shiftKey && active === first) { e.preventDefault(); last.focus({ preventScroll: true }); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus({ preventScroll: true }); }
+      else if (!active || !dialog.contains(active)) { e.preventDefault(); first.focus({ preventScroll: true }); }
+    });
     this.unsavedDialog = layer;
+    this.syncInert();
     back.focus({ preventScroll: true });
   }
 
@@ -1050,7 +1152,6 @@ class Stage extends Component {
     this.applyClock();
     this.preview.hidden = !this.prefs.preview && !(this.prefs.biblePreview && el.querySelector('.sm-reading'));
     this.root.classList.toggle('sm-has-preview', !this.preview.hidden);
-    if (this.notePopupInput) this.growNote(this.notePopupInput);
     this.pages = paginate(measure(this.groups, this.prefs.smart), this.mode, el.clientHeight);
     const all = this.pages.flat();
     const anchor = (old && all.find(b => b.el === old.el)) ?? all.find(b => b.key === key);
@@ -1058,7 +1159,8 @@ class Stage extends Component {
     const t = messages();
     this.drawer.empty();
     let parent = '';
-    this.drawer.createDiv({ cls: 'sm-label', text: t.outline });
+    const drawerTitle = this.drawer.createDiv({ cls: 'sm-label', text: t.outline });
+    drawerTitle.id = 'sm-drawer-title';
     this.pages.forEach((page, i) => {
       const title = page.find(b => b.heading)?.el.textContent;
       const prefix = parent && !page.some(b => b.heading === 1 || b.heading === 2) ? parent + ' · ' : '';
@@ -1088,6 +1190,19 @@ class Stage extends Component {
     el.classList.remove('sm-measuring');
   }
 
+  private calloutTitle(el: Element): string {
+    const inner = el.querySelector('.callout-title-inner');
+    if (inner) return inner.textContent?.trim() ?? '';
+    const title = el.querySelector('.callout-title');
+    if (!title) return '';
+    let text = '';
+    for (const node of Array.from(title.childNodes)) {
+      if (node.nodeType === 1 && (node as Element).classList.contains('sm-sr-only')) continue;
+      text += node.textContent ?? '';
+    }
+    return text.trim();
+  }
+
   private excerpt(block: Block) {
     const el = block.el;
     if (el.matches('.sm-note')) {
@@ -1095,8 +1210,8 @@ class Stage extends Component {
       const body = el.querySelector('.sm-note-view')?.textContent?.trim() ?? '';
       return [title, body].filter(Boolean).join(' · ');
     }
-    const title = el.matches('.sm-bible') ? el.querySelector('.callout-title-inner') : el.querySelector('.sm-bible .callout-title-inner');
-    return title?.textContent?.trim() || el.textContent?.trim() ||
+    const bible = el.matches('.sm-bible') ? el : el.querySelector('.sm-bible');
+    return (bible && this.calloutTitle(bible)) || el.textContent?.trim() ||
       el.querySelector('img')?.getAttribute('alt') || '';
   }
 
@@ -1109,7 +1224,7 @@ class Stage extends Component {
     const next = this.pages[i + 1];
     const reading = this.prefs.biblePreview && next?.map(({el}) =>
       el.matches('.sm-reading') ? el : el.querySelector('.sm-reading')).find(Boolean);
-    const label = reading && (reading.querySelector('.callout-title-inner') ?? reading.querySelector('.callout-title'))?.textContent?.trim();
+    const label = reading ? this.calloutTitle(reading) : '';
     const t = messages();
     this.preview.empty();
     if (label) {
@@ -1139,20 +1254,7 @@ class Stage extends Component {
 
   private step(direction: number) {
     if (this.editingNote) return;
-    if (this.closeReader) {
-      this.closeReader();
-      const el = this.content;
-      if (el && this.groups) {
-        const remaining = direction > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop;
-        if (remaining > 0.5) {
-          el.scrollTop += direction * Math.max(1, Math.round(el.clientHeight * .85));
-          this.updateScroll();
-          return;
-        }
-      }
-      this.go(this.index + direction, direction < 0 ? Infinity : 0);
-      return;
-    }
+    this.closeReader?.();
     const el = this.content;
     if (!el || !this.groups) return;
     const remaining = direction > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop;
@@ -1168,15 +1270,33 @@ class Stage extends Component {
       this.hideId = this.win.setTimeout(() => this.zen.hidden = true, 4000);
   }
 
+  private syncInert() {
+    const blocked = !!(this.active || this.editingNote || this.unsavedDialog);
+    for (const el of [this.header, this.frame, this.zen]) el.inert = blocked;
+  }
+
+  private elementOf(target: EventTarget | null): Element | null {
+    const node = target as Node | null;
+    if (!node) return null;
+    return node.nodeType === 1 ? node as Element : node.parentElement;
+  }
+
   private panel(target?: HTMLElement) {
     this.closeReader?.();
+    if (this.editingNote) this.closeNoteEditor();
+    const wasActive = this.active;
     this.active = target === this.active ? undefined : target;
-    for (const panel of [this.header, this.frame, this.zen]) panel.inert = !!this.active;
+    this.syncInert();
     this.menu.hidden = this.active !== this.menu;
     this.drawer.hidden = this.active !== this.drawer;
+    this.aa.setAttribute('aria-expanded', String(this.active === this.menu));
+    this.counter.setAttribute('aria-expanded', String(this.active === this.drawer));
     if (this.active) {
       this.cancelExit();
       this.zen.hidden = true;
+      this.active.focus({ preventScroll: true });
+    } else if (wasActive && !this.unloaded) {
+      this.root.focus({ preventScroll: true });
     }
     if (!this.drawer.hidden) {
       const current = this.drawer.querySelector<HTMLElement>('[aria-current]');
@@ -1211,8 +1331,8 @@ class Stage extends Component {
     });
     embeds.observe(this.frame, {childList:true, subtree:true, characterData:true});
     this.register(() => embeds.disconnect());
-    this.doc.fonts.addEventListener('loadingdone', reflow);
-    this.register(() => this.doc.fonts.removeEventListener('loadingdone', reflow));
+    this.doc.fonts?.addEventListener?.('loadingdone', reflow);
+    this.register(() => this.doc.fonts?.removeEventListener?.('loadingdone', reflow));
     this.registerDomEvent(this.frame, 'scroll', e => {
       if (e.target === this.content && this.groups) {
         this.updateScroll();
@@ -1224,13 +1344,17 @@ class Stage extends Component {
     scope.register(null, null, e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.view && e.view !== this.win)) return;
       if (e.isComposing || e.key === 'Process') return;
+      const focused = this.doc.activeElement as HTMLElement | null;
       if (this.unsavedDialog) {
         if (e.key === 'Escape' && !e.repeat) { this.dismissUnsavedDialog(); return false; }
+        if (e.key === ' ' && focused?.closest('button')) return;
         if (['Home','End',' ','PageUp','PageDown','ArrowLeft','ArrowRight'].includes(e.key)) return false;
         return;
       }
-      const focused = this.doc.activeElement as HTMLElement | null;
-      if (this.editingNote && e.key === 'Escape') { this.closeNoteEditor(); return false; }
+      if (this.editingNote) {
+        if (e.key === 'Escape' && !e.repeat) { this.closeNoteEditor(); return false; }
+        return;
+      }
       if (focused?.matches('textarea')) return;
       // Keep page-turning shortcuts from acting behind an open Aa menu or outline drawer.
       if (this.active) {
@@ -1241,24 +1365,24 @@ class Stage extends Component {
       // of turning the page.
       if ((e.key === 'Enter' || e.key === ' ') && focused?.matches('.sm-note')) return;
       if (this.closeReader && ['Home','End'].includes(e.key)) this.closeReader();
-      if (e.key === 'Enter' && this.closeReader && !this.doc.activeElement?.closest('a,button')) {
+      if (e.key === 'Enter' && this.closeReader && !focused?.closest('a,button')) {
         this.closeReader();
         return false;
       }
-      if (!this.active && e.key === 'Enter' && this.doc.activeElement?.matches('.sm-zoom')) {
-        this.readCard(this.doc.activeElement.closest<HTMLElement>('.sm-bible')!);
+      if ((e.key === 'Enter' || e.key === ' ') && focused?.matches('.sm-zoom')) {
+        const card = focused.closest<HTMLElement>('.sm-bible');
+        if (card) this.readCard(card);
         return false;
       }
       switch (e.key) {
         case 'Escape':
           if (e.repeat) return false;
-          if (this.active) this.panel();
-          else this.requestExit();
+          this.requestExit();
           break;
         case 'Home': this.go(0); break;
         case 'End': this.go(this.pages.length - 1, Infinity); break;
         case ' ':
-          if (this.root.querySelector('button:focus-visible')) return;
+          if (this.root.querySelector('button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible')) return;
           this.step(e.shiftKey ? -1 : 1);
           break;
         case 'PageUp': case 'ArrowLeft': this.step(-1); break;
@@ -1272,7 +1396,7 @@ class Stage extends Component {
     // Keep pointer-activated buttons from acquiring keyboard focus on the next keydown.
     this.registerDomEvent(this.root, 'mousedown', e => {
       e.stopPropagation();
-      if ((e.target as Element).closest('button.sm-button')) {
+      if (this.elementOf(e.target)?.closest('button.sm-button')) {
         e.preventDefault();
         this.root.focus({ preventScroll: true });
       }
@@ -1283,14 +1407,14 @@ class Stage extends Component {
 
     this.registerDomEvent(this.root, 'click', e => {
       this.idle();
-      const node = e.target as Element;
-      if (!this.active || this.active.contains(node) || this.aa.contains(node) || this.counter.contains(node)) return;
+      const node = this.elementOf(e.target);
+      if (!this.active || (node && (this.active.contains(node) || this.aa.contains(node) || this.counter.contains(node)))) return;
       e.preventDefault();
       e.stopPropagation();
       this.panel();
     }, true);
     this.registerDomEvent(this.root, 'click', e => {
-      if (!(e.target as Element).closest('a,.internal-link,.external-link')) e.stopPropagation();
+      if (!this.elementOf(e.target)?.closest('a,.internal-link,.external-link')) e.stopPropagation();
     });
 
     const controls = 'button,input,textarea,select,video,audio,iframe,canvas,summary';
@@ -1300,7 +1424,7 @@ class Stage extends Component {
     let touchEnded = false;
     let start: PointerEvent | undefined;
     const edgeDirection = (first: PointerEvent, clientX: number, clientY: number, timeStamp: number) => {
-      if (this.active || this.closeReader || (first.target as Element).closest(interactive)) return 0;
+      if (this.active || this.closeReader || this.elementOf(first.target)?.closest(interactive)) return 0;
       if (Math.hypot(clientX - first.clientX, clientY - first.clientY) >= 10 || timeStamp - first.timeStamp >= 350) return 0;
       const rect = this.frame.getBoundingClientRect();
       const x = (clientX - rect.left) / rect.width;
@@ -1315,17 +1439,18 @@ class Stage extends Component {
       this.idle();
       swiped = false;
       preventTouchEnd = false;
-      const target = e.target as Element;
-      const surface = target.closest('img,.image-embed,.callout');
+      const target = this.elementOf(e.target);
+      const surface = target?.closest('img,.image-embed,.callout');
       // A gesture that starts while a note is being edited must not turn the page,
       // even if the tap itself blurs the textarea before the pointer is released.
-      start = !this.editingNote && e.isPrimary && e.button === 0 && !target.closest(controls) &&
-        (surface || !target.closest(interactive)) ? e : undefined;
+      start = !this.editingNote && e.isPrimary && e.button === 0 && !target?.closest(controls) &&
+        (surface || !target?.closest(interactive)) ? e : undefined;
     }, true);
     const fragmentTarget = (anchor: HTMLAnchorElement): HTMLElement | undefined => {
       if (!this.content) return undefined;
       try {
         const id = decodeURIComponent(anchor.getAttribute('href')!.slice(1));
+        if (!id) return undefined;
         return Array.from(this.content.querySelectorAll<HTMLElement>('[id]')).find(el => el.id === id);
       } catch { return undefined; }
     };
@@ -1334,7 +1459,7 @@ class Stage extends Component {
     for (const event of ['click','auxclick','mousedown','pointerdown'] as const) {
       this.registerDomEvent(this.frame, event, e => {
         if (!this.locked || !this.prefs.links) return;
-        const link = (e.target as Element).closest('a,.internal-link,.external-link');
+        const link = this.elementOf(e.target)?.closest('a,.internal-link,.external-link');
         if (!link) return;
         if (link.matches('a[href^="#"]') && fragmentTarget(link as HTMLAnchorElement)) return;
         e.preventDefault();
@@ -1351,7 +1476,7 @@ class Stage extends Component {
     // so the browser's fragment jump silently does nothing. Turn the page first, then scroll.
     this.registerDomEvent(this.frame, 'click', e => {
       if (this.closeReader || !this.content) return;
-      const anchor = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+      const anchor = this.elementOf(e.target)?.closest<HTMLAnchorElement>('a[href^="#"]');
       if (!anchor) return;
       const target = fragmentTarget(anchor);
       if (!target) return;
@@ -1365,14 +1490,17 @@ class Stage extends Component {
       this.updateScroll();
     }, true);
     this.registerDomEvent(this.frame, 'click', e => {
-      const node = e.target as Element;
-      if (node.closest(controls) || node.closest('a,.internal-link,.external-link')) return;
+      const node = this.elementOf(e.target);
+      if (!node || node.closest(controls) || node.closest('a,.internal-link,.external-link')) return;
       const title = node.closest('.sm-zoom');
       if (!this.closeReader && !title) return;
       e.stopPropagation();
       e.preventDefault();
       if (this.closeReader) this.closeReader();
-      else this.readCard(title!.closest<HTMLElement>('.sm-bible')!);
+      else {
+        const card = title!.closest<HTMLElement>('.sm-bible');
+        if (card) this.readCard(card);
+      }
     }, true);
     this.registerDomEvent(this.root, 'touchend', e => {
       touchEnded = true;
@@ -1393,12 +1521,13 @@ class Stage extends Component {
       if (!first || this.active || first.pointerId !== e.pointerId) return;
       const dx = e.clientX - first.clientX, dy = e.clientY - first.clientY;
       const hasSelection = !!this.win.getSelection()?.toString();
+      const firstEl = this.elementOf(first.target);
       const canSwipe = !hasSelection && (e.pointerType !== 'mouse' ||
-        !!(first.target as Element).closest('img,.image-embed,.callout'));
+        !!firstEl?.closest('img,.image-embed,.callout'));
       if (canSwipe && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         swiped = true;
         this.step(dx < 0 ? 1 : -1);
-      } else if (!hasSelection && !this.closeReader && !(first.target as Element).closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
+      } else if (!hasSelection && !this.closeReader && !firstEl?.closest(interactive) && Math.hypot(dx, dy) < 10 && e.timeStamp - first.timeStamp < 350) {
         const edge = edgeDirection(first, e.clientX, e.clientY, e.timeStamp);
         if (edge) {
           swiped = true;

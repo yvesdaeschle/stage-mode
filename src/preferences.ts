@@ -51,7 +51,7 @@ export function preferences(win: Window) {
 }
 
 export function button(parent: HTMLElement, label: string, action: () => void) {
-  const el = parent.createEl('button', { text: label, cls: 'sm-button' });
+  const el = parent.createEl('button', { text: label, cls: 'sm-button', attr: { type: 'button' } });
   el.onclick = action;
   return el;
 }
@@ -89,7 +89,7 @@ export function setupMenu(
   change: (mode: Mode, rerender: boolean, relayout: boolean) => void,
 ) {
   const t = messages();
-  const win = root.ownerDocument.defaultView!;
+  const win = root.ownerDocument.defaultView ?? window;
   const prefs: Prefs = preferences(win);
   const localBreaks = valid(modes, override);
   let mode = localBreaks ? override as Mode : prefs.breaks;
@@ -112,13 +112,18 @@ export function setupMenu(
     apply();
     change(mode, rerender, relayout);
   }
-  function row(name: string) {
-    menu.createDiv({ cls: 'sm-label', text: name });
-    return menu.createDiv({ cls: 'sm-row' });
+  function row(id: string, name: string) {
+    const label = menu.createDiv({ cls: 'sm-label', text: name });
+    label.id = 'sm-menu-' + id;
+    const group = menu.createDiv({ cls: 'sm-row' });
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-labelledby', label.id);
+    return group;
   }
-  const sizes = row(t.fontSize);
+  const sizes = row('size', t.fontSize);
   const smaller = button(sizes, 'A−', () => { prefs.size = Math.max(minSize, prefs.size - 2); save(); });
   const value = sizes.createSpan();
+  value.setAttribute('aria-live', 'polite');
   const larger = button(sizes, 'A+', () => { prefs.size = Math.min(maxSize, prefs.size + 2); save(); });
   refresh.push(() => {
     value.textContent = prefs.size + ' px';
@@ -130,7 +135,7 @@ export function setupMenu(
     name: string,
     options: Record<Prefs[K], string | number>,
   ) {
-    const group = row(name);
+    const group = row(field, name);
     for (const option of Object.keys(options) as Prefs[K][]) {
       const item = button(group, optionLabel(field, option), () => {
         if ((field === 'breaks' ? mode : prefs[field]) === option) return;

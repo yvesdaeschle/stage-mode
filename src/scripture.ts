@@ -26,7 +26,7 @@ function parse(target: string) {
   }
   const title = single ? book : book + ' ' + chapter;
   const original = number ? name + ' ' + number : name;
-  return {folder, title, original, chapter, ranges, label:spec.replace(/-/g,'–').replace(/,/g,', ')};
+  return {folder, title, original, single, chapter, ranges, label:spec.replace(/-/g,'–').replace(/,/g,', ')};
 }
 
 function embeds(card: HTMLElement) {
@@ -39,7 +39,7 @@ export function reference(card: HTMLElement) {
   let title = '', previous = '';
   for (const {ref} of embeds(card)) {
     if (!ref) continue;
-    const separator = singleChapter.test(ref.title) ? ' ' : ':';
+    const separator = ref.single ? ' ' : ':';
     title += (ref.title === previous ? ', ' : (previous ? ' · ' : '') + ref.title + separator) + ref.label;
     previous = ref.title;
   }
@@ -48,9 +48,10 @@ export function reference(card: HTMLElement) {
 
 function verses(markdown: string) {
   const map = new Map<number,string>();
+  const normalized = markdown.replace(/\r\n?/g, '\n');
   // Bible Study Companion uses level five for stanza markers, even mid-verse.
-  const source = /^######[ \t]+\d+[ \t]*$/m.test(markdown)
-    ? markdown.replace(/^#####[ \t]+.*(?:\r?\n|$)/gm,'') : markdown;
+  const source = /^######[ \t]+\d+[ \t]*$/m.test(normalized)
+    ? normalized.replace(/^#####[ \t]+.*(?:\n|$)/gm,'') : normalized;
   const headings = [...source.matchAll(/^#{1,6}[ \t]+(.+)$/gm)];
   headings.forEach((heading, i) => {
     const label = heading[1].trim();

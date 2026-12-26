@@ -97,6 +97,8 @@ export function options(
 }
 
 export class StageSettings extends PluginSettingTab {
+  override icon = 'presentation';
+
   constructor(
     app: App,
     plugin: Plugin,
@@ -146,7 +148,7 @@ export class StageSettings extends PluginSettingTab {
         id: 'display',
         heading: t.groupDisplay,
         items: [
-          { name: t.settingsIntro, desc: undefined, searchable: false },
+          { id: 'intro', name: t.settingsIntro, desc: undefined, searchable: false },
           toggle('smart'),
           toggle('preview'),
           toggle('progress'),
@@ -209,7 +211,7 @@ export class StageSettings extends PluginSettingTab {
   }
 
   /** Fallback for Obsidian versions prior to 1.13.0. */
-  display(): void {
+  override display(): void {
     const t = messages();
     this.containerEl.empty();
     this.containerEl.addClass('stage-mode-settings');

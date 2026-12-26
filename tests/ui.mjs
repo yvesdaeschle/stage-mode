@@ -92,7 +92,12 @@ for(const engine of [webkit,chromium]) {
       await plugin.settings.setControlValue('warning',90);
       if(plugin.settings.getControlValue('warning')!==90)throw Error('Setting control roundtrip failed');
       await plugin.settings.setControlValue('warning',120);
+      if(plugin.settings.icon!=='presentation')throw Error('Missing settings tab icon');
       platform.isMobile=platform.isPhone=true;
+      plugin.app.mobileNavbar={
+        hideNavigation(){document.body.classList.add('is-hidden-nav')},
+        restoreNavigation(){document.body.classList.remove('is-hidden-nav')}
+      };
       openStage();
     });
     const check = async () => {
@@ -100,17 +105,39 @@ for(const engine of [webkit,chromium]) {
       assert.deepEqual(errors,[]);
     };
     await check();
+    const hiddenNav = () => page.locator('body.is-hidden-nav').count();
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>plugin.app.mobileNavbar.restoreNavigation());
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>document.body.classList.remove('is-hidden-nav'));
+    await page.waitForFunction(()=>document.body.classList.contains('is-hidden-nav'));
+    assert.equal(await hiddenNav(),1);
+    // Mobile back button closes an open menu first instead of starting exit.
+    await page.evaluate(()=>{plugin.stage.panel(plugin.stage.menu);modal.close()});
+    assert.equal(await page.evaluate(()=>plugin.stage.menu.hidden),true);
+    assert.equal(await page.locator('.stage-mode-modal').count(),1);
     await page.evaluate(()=>{plugin.stage.lock(true);modal.close()});
+    assert.equal(await hiddenNav(),1);
     assert.equal(await page.locator('.stage-mode-modal').count(),1);
     await page.evaluate(()=>{plugin.stage.lock(false);modal.close()});
+    assert.equal(await hiddenNav(),1);
     assert.equal(await page.locator('.stage-mode-modal').count(),1);
     await page.evaluate(()=>modal.close());
+    assert.equal(await hiddenNav(),0);
     assert.equal(await page.locator('.stage-mode-modal').count(),0);
+    // Preserve already-hidden navigation on exit, and support tablet mobileNavbar too.
+    await page.evaluate(()=>{plugin.app.mobileNavbar.hideNavigation();platform.isPhone=false;openStage()});
+    await check();
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>plugin.close());
+    assert.equal(await hiddenNav(),1);
     await page.evaluate(()=>{
+      plugin.app.mobileNavbar.restoreNavigation();
       platform.isMobile=platform.isPhone=false;
       openStage();
     });
     await check();
+    assert.equal(await hiddenNav(),0);
     const click = selector => page.locator(selector).first().evaluate(b=>b.click());
     const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
     const menu = () => click('header button');
@@ -352,7 +379,7 @@ for(const engine of [webkit,chromium]) {
         'Psalm 77':'###### 11\nElf\n###### 12\nZwölf\n###### 13\nDreizehn\n###### 14\nVierzehn',
         'A/1. Mose 49':'###### 33\nEnde',
         'A/1. Mose 50':'###### 1\nAnfang\n###### 2\nWeiter',
-        'Judas':'###### 3\nDrei\n##### א (Aleph)\nFortsetzung\n###### 4\nVier',
+        'Judas':'###### 3\r\nDrei\r\n##### א (Aleph)\r\nFortsetzung\r\n###### 4\r\nVier\r\n',
         '1. Mose 50':'###### 1\nFalsche Ausgabe'
       };
       plugin.app.metadataCache.getFirstLinkpathDest=path=>{
@@ -385,6 +412,16 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-reader').count(),0);
     assert.equal(await page.locator('.sm-verse-row:visible').count(),3);
     assert.equal(await page.locator('.sm-verse-rule:visible').count(),1);
+    // Space on focused .sm-zoom activates reading view (ARIA button contract).
+    await page.evaluate(()=>{
+      const zoom=document.querySelector('.sm-zoom');
+      zoom.focus();
+      const cb=window.stageScope.callbacks[0];
+      if(cb({key:' ',view:window})!==false) throw Error('Space on .sm-zoom not consumed');
+    });
+    assert.ok(await page.locator('.sm-reader').isVisible());
+    await page.locator('.sm-reader').click();
+    assert.equal(await page.locator('.sm-reader').count(),0);
     await page.locator('.sm-zoom').first().click();
     await page.locator('.sm-reader .callout-title').evaluate(el=>{
       for(const [type,x] of [['pointerdown',180],['pointerup',50]])
@@ -599,10 +636,11 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-note-popup').count(),0);
     await page.waitForFunction(()=>window.noteSource.includes('> Bleibt offen'),undefined,{timeout:4000});
     await page.waitForFunction(()=>document.querySelector('.sm-note-view')?.textContent.includes('Bleibt offen'));
+    assert.equal(await page.evaluate(()=>plugin.stage.source.includes('> Bleibt offen')),true);
     const conflictCleared = await page.evaluate(async()=>{
       const s=plugin.stage;
       s.noteConflicts.add('antworten');
-      s.noteValues.set('antworten','Bisher');
+      s.noteValues.set('antworten','Bleibt offen');
       await s.render();
       return !s.noteConflicts.has('antworten');
     });
@@ -809,7 +847,7 @@ for(const engine of [webkit,chromium]) {
       s.openNoteEditor('übung',box);
       document.querySelector('.sm-note-popup').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true,bubbles:true,cancelable:true}));
       const modEnterClosed=!document.querySelector('.sm-note-popup');
-      // 8. Conflict exit opens unsaved dialog
+      // 8. Conflict exit opens unsaved dialog, allows Space on buttons, traps Tab, sets inert
       window.noteSource=window.noteSource.replace('Bisher','Anders');
       s.openNoteEditor('übung',box);
       document.querySelector('.sm-note-popup textarea').value='Wichtig';
@@ -818,13 +856,23 @@ for(const engine of [webkit,chromium]) {
       s.closeNoteEditor();
       s.requestExit();s.requestExit();
       await new Promise(r=>setTimeout(r,20));
-      const unsavedDialog=!!document.querySelector('.sm-unsaved-dialog') && !!plugin.stage;
+      const dialog=document.querySelector('.sm-unsaved-dialog');
+      const unsavedDialog=!!dialog && !!plugin.stage;
+      const dialogInert=s.frame.inert && s.header.inert;
+      const spaceOnDialogBtn=cb({key:' ',view:window});
+      const dialogBtns=Array.from(dialog.querySelectorAll('button'));
+      dialogBtns.at(-1).focus();
+      dialogBtns.at(-1).dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));
+      const dialogTabWrapped=document.activeElement===dialogBtns[0];
       s.dismissUnsavedDialog();
-      // 9. Locked drawer exit label
+      const restoredInert=!s.frame.inert && !s.header.inert;
+      // 9. Locked drawer exit label & immediate clock accessible label refresh
       s.lock(true);
       const lockedLabel=s.drawer.querySelector('.sm-exit')?.textContent;
+      const lockedClockLabel=document.getElementById('sm-clock-label')?.textContent ?? '';
       s.lock(false);
-      return {dupes,clockGroupLabel,movedBehindMenu,mouseDraggedPage,statusLeaked,pendingLeaked,stuckStatus,imeClosed,exitClosedPopup,modEnterClosed,unsavedDialog,lockedLabel};
+      const unlockedClockLabel=document.getElementById('sm-clock-label')?.textContent ?? '';
+      return {dupes,clockGroupLabel,movedBehindMenu,mouseDraggedPage,statusLeaked,pendingLeaked,stuckStatus,imeClosed,exitClosedPopup,modEnterClosed,unsavedDialog,dialogInert,spaceOnDialogBtn,dialogTabWrapped,restoredInert,lockedLabel,lockedClockLabel,unlockedClockLabel};
     });
     assert.deepEqual(regChecks.dupes,[]);
     assert.equal(regChecks.clockGroupLabel,'Uhr');
@@ -837,7 +885,13 @@ for(const engine of [webkit,chromium]) {
     assert.equal(regChecks.exitClosedPopup,true);
     assert.equal(regChecks.modEnterClosed,true);
     assert.equal(regChecks.unsavedDialog,true);
+    assert.equal(regChecks.dialogInert,true);
+    assert.equal(regChecks.spaceOnDialogBtn,undefined);
+    assert.equal(regChecks.dialogTabWrapped,true);
+    assert.equal(regChecks.restoredInert,true);
     assert.equal(regChecks.lockedLabel,'Beenden (gesperrt)');
+    assert.equal(regChecks.lockedClockLabel.includes('gedrückt halten'),false);
+    assert.equal(regChecks.unlockedClockLabel.includes('gedrückt halten'),true);
     // 10. Touch safe-area bounds, min 16px input font size, and 52px / landscape Fertig visibility
     await page.setViewportSize({width:393,height:852});
     const safeCheck = await page.evaluate(()=>{
@@ -867,9 +921,15 @@ for(const engine of [webkit,chromium]) {
     assert.equal(safeCheck.doneInside,true);
     assert.equal(safeCheck.aboveKb,true);
     await page.evaluate(()=>plugin.close());
-    // English locale check (default for non-German Obsidian interfaces).
+    // English locale check (default for non-German Obsidian interfaces), untitled note label, Read callout & sr-only preview safety.
     await page.evaluate(async()=>{
       window.obsidianLang='en';
+      window.noteSource='## A\n\n> [!notiz-untitled]\n> Body\n\n## B\n\n> [!bibel] Read Isaiah 41:10\n> Text';
+      const callout=(type,title,text)=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">${title}</span></div><div class="callout-content"><p>${text}</p></div></div>`;
+      window.fixture='<h2>A</h2>'+callout('notiz-untitled','','Body')+
+        '<h2>B</h2><div class="callout" data-callout="bibel"><div class="callout-title"><span class="callout-icon"></span>Read Isaiah 41:10</div><div class="callout-content"><p>Text</p></div></div>';
+      plugin.app.workspace.getActiveViewOfType=()=>({file:{path:'English.md'},containerEl:document.body,editor:{getValue:()=>window.noteSource}});
+      plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{notes:true,biblePreview:true,bibleZoom:true}}});
       await plugin.onload();
       if(window.lastCommand.name!=='Open')throw Error('Expected English command name, got: '+window.lastCommand.name);
       openStage();
@@ -877,6 +937,9 @@ for(const engine of [webkit,chromium]) {
     await check();
     assert.equal(await page.locator('.sm-exit-label').textContent(),'Exit');
     assert.equal(await page.locator('.sm-exit-label').getAttribute('data-confirm'),'Exit?');
+    assert.equal(await page.locator('.sm-note[data-sm-note="untitled"] .sm-note-title').textContent(),'Notes');
+    assert.equal(await page.locator('.sm-reading').count(),1);
+    assert.equal(await page.locator('.sm-preview').textContent(),'Up next ·  Read Isaiah 41:10');
     await page.evaluate(()=>{plugin.close();window.obsidianLang='de';});
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, manuscript-only cards and lock passed');

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, watch } from 'node:fs';
+import { existsSync, realpathSync, watch } from 'node:fs';
 import { mkdir, readFile, readdir, realpath, rename, writeFile, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -39,7 +39,9 @@ const cliState = () => {
   try {
     const result = cli('eval','code=JSON.stringify([app.vault.adapter.basePath,!!app.plugins.plugins["stage-mode"]?.stage,app.vault.configDir])');
     const [path, active, dir] = JSON.parse(result.replace(/^=>\s*/, ''));
-    if (resolve(path) !== resolve(vault) || dir !== '.obsidian') throw new VaultMismatch('CLI and target vault do not match.');
+    let canonical = resolve(path);
+    try { canonical = realpathSync(path); } catch { /* fall back to resolved path */ }
+    if (canonical !== resolve(vault) || dir !== '.obsidian') throw new VaultMismatch('CLI and target vault do not match.');
     return { available:true, active:!!active };
   } catch (error) {
     if (error instanceof VaultMismatch) throw error;
@@ -89,7 +91,10 @@ async function update() {
     next = unzipSync(await readFile(join(releases, file)));
   } else {
     if (config.check !== false) run('node_modules/typescript/bin/tsc','--noEmit');
-    if (config.test !== false) run('tests/pages.mjs');
+    if (config.test !== false) {
+      run('tests/pages.mjs');
+      run('tests/bible.mjs');
+    }
     run('esbuild.config.mjs');
     next = await readFiles('.');
   }

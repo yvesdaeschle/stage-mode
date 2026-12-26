@@ -2,7 +2,7 @@ export const modes = { hybrid: 'Hybrid', h2: 'H2', auto: 'Auto', hr: '---' };
 export type Mode = keyof typeof modes;
 
 export function sections(markdown: string, mode: Mode) {
-  const body = markdown.replace(/^\uFEFF?---\r?\n(?:[\s\S]*?\r?\n)??---(?:\r?\n|$)/, '');
+  const body = markdown.replace(/^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)??---[ \t]*(?:\r?\n|$)/, '');
   const lines = body.split(/\r?\n/);
   const chunks = [''];
   const refs = [new Set<string>()];
@@ -106,9 +106,10 @@ export function measure(groups: HTMLElement[][], smart = false): Block[] {
     const text = el.textContent?.trim() ?? '';
     const occurrence = (counts.get(text) ?? 0) + 1;
     counts.set(text, occurrence);
+    const cue = smart ? el.querySelector('.sm-cue,.sm-read') : null;
     return {
       el, key: occurrence + ':' + text, heading: title ? Number(title.tagName[1]) : 0,
-      keep: smart && !!el.querySelector('.sm-cue,.sm-read') && el.textContent?.trim() === el.querySelector('.sm-cue,.sm-read')?.textContent,
+      keep: !!cue && text === cue.textContent?.trim(),
       list: smart ? el.closest('.sm-list') : null,
       start: i === 0, top: el.getBoundingClientRect().top, height: el.offsetHeight
     };

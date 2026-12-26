@@ -40,6 +40,7 @@ for (const quiet of [
   'Judas 30 Silberstücke',
   'Ob 3 Leute kommen',
   'Xmi 5:6 Dosea 3:4',
+  'GrüßNa 1:2 WöMi 1:1 BüAm 5:1 Ma\u0308hDa 1:2',
 ]) assert.deepEqual(found(quiet), [], quiet);
 
 // A match stays on its line.

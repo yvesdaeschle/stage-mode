@@ -21,7 +21,7 @@ export function normalizeNoteValue(value: string): string {
 }
 
 function frontmatterEnd(lines: string[]): number {
-  if (lines[0]?.replace(/^\uFEFF/, '').replace(/\r$/, '') !== '---') return 0;
+  if (!/^\uFEFF?---[ \t]*\r?$/.test(lines[0] ?? '')) return 0;
   for (let i = 1; i < lines.length; i++)
     if (/^---[ \t]*\r?$/.test(lines[i])) return i + 1;
   return 0;
@@ -76,7 +76,7 @@ export function noteDefs(markdown: string): NoteDef[] {
       }
       defs.push({
         id: header[1].toLowerCase(),
-        label: header[3] || 'Notizen',
+        label: header[3],
         initial: normalizeNoteValue(body.join('\n')),
         header: i, bodyStart: i + 1, bodyEnd: end
       });

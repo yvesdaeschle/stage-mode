@@ -7,7 +7,7 @@
     "build": "node esbuild.config.mjs",
     "bump": "node bump.mjs",
     "deploy": "node deploy.mjs deploy",
-    "lint": "eslint .",
+    "lint": "eslint --max-warnings 0 .",
     "test": "tsc --noEmit && node tests/pages.mjs && node tests/bible.mjs && node tests/bump.mjs",
     "update": "node deploy.mjs update",
     "rollback": "node deploy.mjs rollback",

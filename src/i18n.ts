@@ -67,9 +67,9 @@ const en = {
   noteConflictNotice: (label: string) =>
     `Stage Mode: Note box "${label}" is not being saved because the file was changed elsewhere.`,
   unsavedTitle: 'Unsaved notes',
-  unsavedConflictText: (names: string) =>
-    `${names} was changed outside Stage Mode or could not be saved. Closing will discard your edits.`,
-  unsavedFailedText: (names: string) =>
+  unsavedConflictText: (names: string, plural = false) =>
+    `${names} ${plural ? 'were' : 'was'} changed outside Stage Mode or could not be saved. Closing will discard your edits.`,
+  unsavedFailedText: (names: string, _plural = false) =>
     `${names} could not be saved. Closing will discard your edits.`,
   copyText: 'Copy text',
   back: 'Back',
@@ -187,10 +187,10 @@ const de: Messages = {
   noteConflictNotice: (label: string) =>
     `Stage Mode: Die Notizbox „${label}“ wird nicht gespeichert, weil die Datei anderswo geändert wurde.`,
   unsavedTitle: 'Nicht gespeicherte Notizen',
-  unsavedConflictText: (names: string) =>
-    `${names} wurde außerhalb geändert oder konnte nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`,
-  unsavedFailedText: (names: string) =>
-    `${names} konnte nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`,
+  unsavedConflictText: (names: string, plural = false) =>
+    `${names} ${plural ? 'wurden außerhalb geändert oder konnten' : 'wurde außerhalb geändert oder konnte'} nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`,
+  unsavedFailedText: (names: string, plural = false) =>
+    `${names} ${plural ? 'konnten' : 'konnte'} nicht gespeichert werden. Beim Beenden gehen deine Änderungen verloren.`,
   copyText: 'Text kopieren',
   back: 'Zurück',
   discardExit: 'Trotzdem beenden',
