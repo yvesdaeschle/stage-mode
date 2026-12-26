@@ -136,6 +136,7 @@ export function parseReference(input: string): Reference | null {
 /** Blank, tab, non-breaking space and the thin spaces typeset text uses. Never a line break. */
 const GAP = '[ \\t\\u00a0\\u2009\\u202f]';
 const DASH = '[-–—\\u2011]';
+const VERSE_NUMBER = '\\d{1,3}(?!\\d)';
 
 /**
  * One designation as a pattern. A book number may be written „1. Pet“,
@@ -173,15 +174,14 @@ function isAmbiguous(designation: string): boolean {
 const CLOCK_AHEAD = new RegExp(`^${GAP}*Uhr\\b`);
 
 /**
- * Groups: 1 book, 2 its full stop, 3 chapter, 4 `:` or `,`, 5 verse, 6 range
- * end after a dash, 7 end verse across chapters („49:33-50:2“), 8 range end
- * after a comma.
+ * Groups: 1 book, 2 its full stop, 3 chapter, 4 separator, 5 verse, 6 range
+ * end after a dash, 7 end verse across chapters („49:33-50:2“).
  */
 let plainPattern: RegExp | null = null;
 function getPlainPattern(): RegExp {
   plainPattern ??= new RegExp(
-    `(${alternation(BIBLE_BOOKS)})(\\.?)${GAP}*(\\d{1,3})${GAP}*([:,])${GAP}*(\\d{1,3})` +
-    `(?:${GAP}*${DASH}${GAP}*(\\d{1,3})(?:${GAP}*:${GAP}*(\\d{1,3}))?|${GAP}*,${GAP}*(\\d{1,3}))?`,
+    `(${alternation(BIBLE_BOOKS)})(\\.?)${GAP}*(\\d{1,3})${GAP}*([:,.])${GAP}*(${VERSE_NUMBER})` +
+    `(?:${GAP}*${DASH}${GAP}*(${VERSE_NUMBER})(?:${GAP}*:${GAP}*(${VERSE_NUMBER}))?)?`,
     'gi');
   plainPattern.lastIndex = 0;
   return plainPattern;
@@ -193,7 +193,6 @@ const CROSS_CHAPTER_TAIL = new RegExp(`${GAP}*:${GAP}*\\d{1,3}$`);
 
 function readPlainMatch(m: RegExpExecArray): { reference: Reference; text: string } | null {
   let matched = m[0];
-  const rangeEnd = m[6] ?? m[8];
   if (m[7] !== undefined) {
     const across = parseReference(matched);
     if (across) return { reference: across, text: matched };
@@ -201,17 +200,8 @@ function readPlainMatch(m: RegExpExecArray): { reference: Reference; text: strin
   }
 
   const whole = parseReference(matched);
-  if (whole) {
-    // Only neighbours form a range with a comma: „3:16, 17“ — not „3:16, 18“.
-    if (rangeEnd !== undefined && /,\s*\d{1,3}$/.test(matched) &&
-        whole.startVerse !== null && whole.endVerse !== whole.startVerse + 1) {
-      const single = matched.replace(RANGE_TAIL, '');
-      const reference = parseReference(single);
-      return reference ? { reference, text: single } : null;
-    }
-    return { reference: whole, text: matched };
-  }
-  if (rangeEnd === undefined) return null;
+  if (whole) return { reference: whole, text: matched };
+  if (m[6] === undefined) return null;
   const single = matched.replace(RANGE_TAIL, '');
   const reference = parseReference(single);
   return reference ? { reference, text: single } : null;
@@ -222,7 +212,7 @@ function readPlainMatch(m: RegExpExecArray): { reference: Reference; text: strin
  * Publications name the book once: „Jesaja 1:18; 38:17“. The colon is required.
  */
 const CONTINUATION = new RegExp(
-  `(${GAP}*[;,]${GAP}*)(\\d{1,3}${GAP}*:${GAP}*\\d{1,3})(?:${GAP}*${DASH}${GAP}*(\\d{1,3})(?:${GAP}*:${GAP}*\\d{1,3})?)?`,
+  `(${GAP}*[;,]${GAP}*)(\\d{1,3}${GAP}*:${GAP}*${VERSE_NUMBER})(?:${GAP}*${DASH}${GAP}*(${VERSE_NUMBER})(?:${GAP}*:${GAP}*${VERSE_NUMBER})?)?`,
   'y');
 
 /** „:5“ directly behind a comma verse: that number was a chapter. */
@@ -261,8 +251,11 @@ const NOUN_AHEAD = new RegExp(`^${GAP}+\\p{Lu}`, 'u');
 const LETTER_AHEAD = new RegExp(`^${GAP}+\\p{L}`, 'u');
 const MAL_AHEAD = new RegExp(`^${GAP}+mal\\b`, 'u');
 const WORD_BEFORE = /[\p{L}\p{N}\p{M}_\]]/u;
+// A comma can introduce a numbered book, including „2Ti“ and „2. Timotheus“.
+const NUMBERED_BOOK = new RegExp(
+  `^(?:${alternation(BIBLE_BOOKS.filter(book => /^[1-5]/.test(book.name)))})\\.?${GAP}*\\d`, 'i');
 
-function extendList(text: string, from: number): number {
+function extendList(text: string, from: number, ref: Reference, max = MAX_VERSE): number {
   let end = from;
   for (;;) {
     const rest = text.slice(end, end + 40);
@@ -271,10 +264,13 @@ function extendList(text: string, from: number): number {
     const first = Number(head[1]);
     let length = head[0].length;
     const range = LIST_RANGE.exec(rest.slice(length));
-    if (range && Number(range[1]) > first && Number(range[1]) <= MAX_VERSE) length += range[0].length;
+    if (range && Number(range[1]) > first && Number(range[1]) <= max) length += range[0].length;
     const behind = rest.slice(length);
-    if (first < 1 || first > MAX_VERSE || /^[\p{L}\d]/u.test(behind) ||
+    if (first < 1 || first > max || /^[\p{L}\d]/u.test(behind) || NUMBERED_BOOK.test(head[1] + behind) ||
         CHAPTER_COLON_AHEAD.test(behind) || NOUN_AHEAD.test(behind) || CLOCK_AHEAD.test(behind)) break;
+    // Consecutive verses also describe a range („3:16, 17“).
+    if (end === from && ref.startVerse !== null && ref.endVerse === ref.startVerse && first === ref.startVerse + 1)
+      ref.endVerse = first;
     end += length;
   }
   return end;
@@ -289,12 +285,12 @@ function wordLike(designation: string, book: BibleBook): boolean {
   return AMBIGUOUS.has(bare) || bare === book.name.replace(/[.\s]/g, '').toLowerCase();
 }
 
-/** Groups: 1 book, 2 its full stop, 3 verse, 4 range end, 5 comma verse. */
+/** Groups: 1 book, 2 its full stop, 3 verse, 4 range end. */
 let singlePattern: RegExp | null = null;
 function getSinglePattern(): RegExp {
   singlePattern ??= new RegExp(
     `(${alternation(BIBLE_BOOKS.filter(book => book.chapters === 1))})(\\.?)${GAP}+(\\d{1,2})` +
-    `(?:${GAP}*[-–—‑]${GAP}*(\\d{1,2})|${GAP}*,${GAP}*(\\d{1,2}))?(?![\\d‑-]|${GAP}*:)`,
+    `(?:${GAP}*${DASH}${GAP}*(\\d{1,2}))?(?![\\d‑-]|${GAP}*:)`,
     'gi');
   singlePattern.lastIndex = 0;
   return singlePattern;
@@ -322,8 +318,7 @@ function findSingleChapter(text: string, found: readonly Passage[]): Passage[] {
     let end = start;
     let matched = m[0];
     if (m[4] !== undefined && Number(m[4]) > start && Number(m[4]) <= last) end = Number(m[4]);
-    else if (m[5] !== undefined && Number(m[5]) === start + 1) end = start + 1;
-    else if (m[4] !== undefined || m[5] !== undefined) {
+    else if (m[4] !== undefined) {
       matched = matched.replace(RANGE_TAIL, '');
     }
     const behind = text.slice(from + matched.length, from + matched.length + 40);
@@ -332,7 +327,9 @@ function findSingleChapter(text: string, found: readonly Passage[]): Passage[] {
     const opensSentence = /(?:^|\n|[.!?:]\s*)$/.test(text.slice(Math.max(0, from - 3), from));
     if (/^ob$/i.test(designation) && opensSentence && LETTER_AHEAD.test(behind)) continue;
     if (wordLike(designation, book) && MAL_AHEAD.test(behind)) continue;
-    result.push({ index: from, text: matched, reference: { book, chapter: 1, startVerse: start, endVerse: end } });
+    const reference = { book, chapter: 1, startVerse: start, endVerse: end };
+    const stop = extendList(text, from + matched.length, reference, last);
+    result.push({ index: from, text: text.slice(from, stop), reference });
   }
   return result;
 }
@@ -354,20 +351,16 @@ export function findPassages(text: string): Passage[] {
     // Only with a colon: ambiguous words and any stop-abbreviation („Abs. 6, 7“,
     // „Ca. 1,5“, „nach Rom. 12,5 Stunden“) are no references with a comma.
     const ambiguous = isAmbiguous(m[1]);
-    if (m[4] === ',' && (m[2] === '.' || ambiguous)) continue;
+    if (m[4] !== ':' && (m[2] === '.' || ambiguous)) continue;
+    if (m[4] === ',' && !m[6] && NUMBERED_BOOK.test(text.slice(pattern.lastIndex - m[5].length, pattern.lastIndex + 40))) {
+      pattern.lastIndex -= m[5].length;
+      continue;
+    }
     // A colon rules out a list, not a clock: „am 9:15“, „Am 5:10 Uhr“. A book is capitalised.
     if (ambiguous && (m[1] === m[1].toLowerCase() ||
         CLOCK_AHEAD.test(text.slice(m.index + m[0].length, m.index + m[0].length + 8)))) continue;
 
-    // „Jes 1:18, 19:5“: the „:5“ behind the comma number shows that 19 is a chapter.
-    let reading: { reference: Reference; text: string } | null;
-    if (m[8] !== undefined && CHAPTER_COLON_AHEAD.test(text.slice(m.index + m[0].length))) {
-      const single = m[0].replace(RANGE_TAIL, '');
-      const reference = parseReference(single);
-      reading = reference ? { reference, text: single } : null;
-    } else {
-      reading = readPlainMatch(m);
-    }
+    const reading = readPlainMatch(m);
     if (!reading) {
       // A book number that makes no valid reference was a list number: in
       // „3. Joh 14:27“ the search goes on right behind the number.
@@ -379,17 +372,12 @@ export function findPassages(text: string): Passage[] {
     if (reference.startVerse === null) continue;
 
     let end = m.index + reading.text.length;
-    if (reference.endChapter === undefined) end = extendList(text, end);
+    if (reference.endChapter === undefined) end = extendList(text, end, reference);
     found.push({ index: m.index, text: text.slice(m.index, end), reference });
 
-    let chain = readContinuations(text, end, reference.book);
-    if (chain.found.length === 0 && end < m.index + m[0].length && /^\s*,/.test(text.slice(end, m.index + m[0].length))) {
-      chain = readContinuations(text, m.index + m[0].length, reference.book);
-    }
+    const chain = readContinuations(text, end, reference.book);
     found.push(...chain.found);
-    if (chain.found.length > 0) pattern.lastIndex = Math.max(pattern.lastIndex, chain.end);
-    // The dropped tail may begin the next reference: „Joh 3:16, 1Ti 2:5“.
-    else if (end < m.index + m[0].length) pattern.lastIndex = end;
+    pattern.lastIndex = chain.end;
   }
 
   found.push(...findSingleChapter(text, found));

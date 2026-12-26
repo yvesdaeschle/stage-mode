@@ -6,7 +6,7 @@ import { App, Component, MarkdownRenderer, MarkdownView, Modal, Notice, Platform
 import { Block, blocks, measure, Mode, paginate, sections } from './pages';
 import { button, setupMenu } from './preferences';
 import { keepAwake, timer, TimerState } from './session';
-import { normalizeNoteValue, noteDefs, replaceNoteBody } from './inputs';
+import { normalizeNoteValue, noteDefs, replaceNoteBody, writeNoteBody } from './inputs';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -126,7 +126,7 @@ class Stage extends Component {
   private noteLabels = new Map<string, string>();
   private noteTimers = new Map<string, number>();
   private noteSavePromises = new Map<string, Promise<void>>();
-  private noteViews = new Map<string, Component>();
+  private noteViews = new Map<string, { owner: Component; value: string }>();
   private noteConflicts = new Set<string>();
   private editingNote = false;
   private notePopup?: HTMLElement;
@@ -319,7 +319,8 @@ class Stage extends Component {
     // Block Obsidian from briefly showing native iOS bars before the observer can re-hide them.
     const hadOwn = Object.prototype.hasOwnProperty.call(nav, 'restoreNavigation');
     const originalRestore = nav.restoreNavigation;
-    nav.restoreNavigation = () => {};
+    const suppressRestore = () => {};
+    try { Reflect.set(nav, 'restoreNavigation', suppressRestore); } catch { /* use observer alone */ }
 
     // Fallback if Obsidian toggles the class directly without calling restoreNavigation().
     const observer = new MutationObserver(() => {
@@ -328,11 +329,14 @@ class Stage extends Component {
     observer.observe(body, { attributes: true, attributeFilter: ['class'] });
     this.register(() => {
       observer.disconnect();
-      if (hadOwn) nav.restoreNavigation = originalRestore;
-      else Reflect.deleteProperty(nav, 'restoreNavigation');
-      if (!wasHidden) {
-        try { nav.restoreNavigation?.(); } catch { /* ignore internal API changes */ }
-      }
+      try {
+        // Leave a newer hook installed by Obsidian or another plugin intact.
+        if (nav.restoreNavigation === suppressRestore) {
+          if (hadOwn) Reflect.set(nav, 'restoreNavigation', originalRestore);
+          else Reflect.deleteProperty(nav, 'restoreNavigation');
+        }
+        if (!wasHidden) nav.restoreNavigation?.();
+      } catch { /* ignore internal API changes */ }
     });
   }
 
@@ -451,7 +455,7 @@ class Stage extends Component {
     // outside the rendering content replaced below. applyNotes re-points it at the
     // recreated note box, and layout stays deferred while editing.
     if (this.rendering) this.removeChild(this.rendering);
-    for (const owner of this.noteViews.values()) this.removeChild(owner);
+    for (const view of this.noteViews.values()) this.removeChild(view.owner);
     this.noteViews.clear();
     const owner = this.rendering = this.addChild(new Component());
     this.prev.disabled = this.next.disabled = true;
@@ -459,9 +463,17 @@ class Stage extends Component {
     const el = this.content = this.frame.createDiv('markdown-rendered markdown-preview-view stage-mode-content sm-measuring');
     owner.register(() => el.remove());
     try {
+      // Static callouts should show the last edit even if the user disabled
+      // editing while the vault was still writing it.
+      if (!this.prefs.notes && (this.noteSavePromises.size || this.noteTimers.size)) {
+        await this.flushNotes();
+        if (this.rendering !== owner) return;
+      }
       const loadScripture = scriptureLoader(this.app, this.file.path, owner);
       const defs = new Map<string, ReturnType<typeof noteDefs>[number]>();
-      for (const def of noteDefs(this.source)) if (!defs.has(def.id)) defs.set(def.id, def);
+      if (this.prefs.notes) {
+        for (const def of noteDefs(this.source)) if (!defs.has(def.id)) defs.set(def.id, def);
+      }
       const seenNotes = new Set<string>();
       for (const chunk of sections(this.source, this.mode)) {
         const group = el.createDiv('sm-section');
@@ -471,6 +483,7 @@ class Stage extends Component {
         await loadScripture(group);
         if (this.rendering !== owner) return;
         await this.applyNotes(group, owner, defs, seenNotes);
+        if (this.rendering !== owner) return;
       }
       // Pagination only needs each image's size. Decoding every photo up front costs seconds
       // and a lot of memory on older devices; hidden pages decode when they are shown.
@@ -666,8 +679,7 @@ class Stage extends Component {
   }
 
   private openNoteEditor(id: string, box: HTMLElement, returnFocus = false) {
-    if (this.editingNote || !this.prefs.notes) return;
-    this.closeNoteEditor();
+    if (this.editingNote || this.exiting || !this.prefs.notes) return;
     const label = this.noteLabels.get(id) ?? id;
     const layer = this.root.createDiv('sm-note-layer');
     const backdrop = layer.createDiv('sm-note-backdrop');
@@ -723,22 +735,11 @@ class Stage extends Component {
         this.scheduleNote(id);
       }
     });
-    // Keep Tab inside the modal popup (textarea and Fertig cycle), and support Mod+Enter to close.
     popup.addEventListener('keydown', e => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.isComposing) {
         e.preventDefault();
         this.closeNoteEditor();
-        return;
       }
-      if (e.key !== 'Tab') return;
-      const focusable = Array.from(popup.querySelectorAll<HTMLElement>('textarea,button:not(:disabled)'));
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = this.doc.activeElement;
-      if (e.shiftKey && active === first) { e.preventDefault(); last.focus({ preventScroll: true }); }
-      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus({ preventScroll: true }); }
-      else if (!active || !popup.contains(active)) { e.preventDefault(); first.focus({ preventScroll: true }); }
     });
     backdrop.addEventListener('click', e => {
       e.preventDefault();
@@ -857,45 +858,31 @@ class Stage extends Component {
   }
 
   private async previewNote(id: string, box: HTMLElement, value: string) {
-    if (!box.isConnected) {
-      // The box was replaced by a re-render while the popup stayed open; run the
-      // layout that was deferred during editing instead of previewing into the void.
-      if (this.groups && this.pendingLayout && !this.editingNote) {
-        this.pendingLayout = false;
-        this.layout();
-      }
-      return;
-    }
     const normalized = normalizeNoteValue(value);
-    if (box.dataset.smPreview === normalized && box.querySelector('.sm-note-view')) {
-      if (this.groups && this.pendingLayout && !this.editingNote) {
-        this.pendingLayout = false;
-        this.layout();
-      }
+    const previous = this.noteViews.get(id);
+    // Compare the latest requested preview, including renders still in flight.
+    // Reverting an edit must supersede a slow render of the intermediate text.
+    if (!box.isConnected || previous?.value === normalized) {
+      if (this.pendingLayout && !this.editingNote) this.layout();
       return;
     }
     const view = this.doc.createElement('div');
     view.className = 'sm-note-view markdown-rendered';
     view.setAttribute('aria-hidden', 'true');
     const owner = this.addChild(new Component());
-    const previous = this.noteViews.get(id);
-    this.noteViews.set(id, owner);
-    if (previous) this.removeChild(previous);
+    this.noteViews.set(id, { owner, value: normalized });
+    if (previous) this.removeChild(previous.owner);
     try {
       await MarkdownRenderer.render(this.app, normalized, view, this.file.path, owner);
     } catch (error) {
       console.error(error);
       view.textContent = normalized;
     }
-    if (!box.isConnected || this.noteViews.get(id) !== owner) return;
-    box.dataset.smPreview = normalized;
+    if (!box.isConnected || this.noteViews.get(id)?.owner !== owner) return;
     const old = box.querySelector('.sm-note-view');
     if (old) old.replaceWith(view);
     else box.append(view);
-    if (this.groups) {
-      this.pendingLayout = true;
-      if (!this.editingNote) this.layout();
-    }
+    if (this.groups) this.layout();
   }
 
   private setNoteStatus(id: string, text: string) {
@@ -912,7 +899,8 @@ class Stage extends Component {
     if (!this.prefs.notes) return;
     for (const callout of Array.from(group.querySelectorAll<HTMLElement>('.callout[data-callout]'))) {
       const match = /^notiz-([\p{L}\p{N}_-]+)$/iu.exec(callout.dataset.callout ?? '');
-      if (!match) continue;
+      // Only a box in the manuscript can own a writable ID, never a transclusion.
+      if (!match || callout.parentElement?.closest('.internal-embed,.markdown-embed,.sm-verses,.callout')) continue;
       const id = match[1].toLowerCase();
       if (seen.has(id)) continue;
       seen.add(id);
@@ -973,11 +961,12 @@ class Stage extends Component {
         box.classList.add('sm-note-open');
       }
       await this.previewNote(id, box, this.noteValues.get(id) ?? '');
+      if (this.rendering !== owner) return;
     }
   }
 
   private scheduleNote(id: string) {
-    if (this.unloaded || !this.prefs.notes || this.noteConflicts.has(id)) return;
+    if (this.unloaded || this.noteConflicts.has(id)) return;
     this.setNoteStatus(id, '…');
     const old = this.noteTimers.get(id);
     if (old !== undefined) this.win.clearTimeout(old);
@@ -999,7 +988,7 @@ class Stage extends Component {
   private async persistNote(id: string) {
     const pending = this.noteTimers.get(id);
     if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
-    if (!this.prefs.notes || this.noteConflicts.has(id)) return;
+    if (this.noteConflicts.has(id)) return;
     const value = normalizeNoteValue(this.noteValues.get(id) ?? '');
     const saved = this.noteSaved.get(id) ?? '';
     if (value === saved) { this.setNoteStatus(id, ''); return; }
@@ -1008,9 +997,10 @@ class Stage extends Component {
       await this.app.vault.process(this.file, data => {
         const def = noteDefs(data).find(item => item.id === id);
         if (!def) { outcome = 'missing'; return data; }
+        if (def.initial === value) { outcome = 'saved'; return data; }
         if (def.initial !== saved) { outcome = 'conflict'; return data; }
         outcome = 'saved';
-        return replaceNoteBody(data, id, value) ?? data;
+        return writeNoteBody(data, def, value);
       });
     } catch (error) {
       console.error(error);
@@ -1035,19 +1025,13 @@ class Stage extends Component {
   }
 
   private noteDirty(id: string): boolean {
-    return this.prefs.notes && !this.noteConflicts.has(id) &&
-      normalizeNoteValue(this.noteValues.get(id) ?? '') !== (this.noteSaved.get(id) ?? '');
+    // The session switch controls new edits. Existing drafts still need saving
+    // or an explicit discard, including when a conflict prevents writing.
+    return normalizeNoteValue(this.noteValues.get(id) ?? '') !== (this.noteSaved.get(id) ?? '');
   }
 
   private unsavedNoteIds(): string[] {
-    if (!this.prefs.notes) return [];
-    const ids: string[] = [];
-    for (const id of this.noteValues.keys()) {
-      const value = normalizeNoteValue(this.noteValues.get(id) ?? '');
-      const saved = this.noteSaved.get(id) ?? '';
-      if (value !== saved) ids.push(id);
-    }
-    return ids;
+    return Array.from(this.noteValues.keys()).filter(id => this.noteDirty(id));
   }
 
   private dismissUnsavedDialog() {
@@ -1094,23 +1078,14 @@ class Stage extends Component {
     });
     const back = button(actions, t.back, () => this.dismissUnsavedDialog());
     const discard = button(actions, t.discardExit, () => {
+      // The unload handler flushes remaining drafts. Never retry discarded edits.
+      this.noteValues.clear();
       this.dismissUnsavedDialog();
       this.close(state);
     });
     discard.classList.add('is-danger');
     copy.classList.add('is-secondary');
     back.classList.add('sm-note-done');
-    dialog.addEventListener('keydown', e => {
-      if (e.key !== 'Tab') return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled)'));
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = this.doc.activeElement;
-      if (e.shiftKey && active === first) { e.preventDefault(); last.focus({ preventScroll: true }); }
-      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus({ preventScroll: true }); }
-      else if (!active || !dialog.contains(active)) { e.preventDefault(); first.focus({ preventScroll: true }); }
-    });
     this.unsavedDialog = layer;
     this.syncInert();
     back.focus({ preventScroll: true });
@@ -1122,21 +1097,18 @@ class Stage extends Component {
       if (pending !== undefined) { this.win.clearTimeout(pending); this.noteTimers.delete(id); }
       const existing = this.noteSavePromises.get(id);
       if (existing) await existing;
-      if (this.noteDirty(id)) await this.saveNote(id);
+      if (this.noteDirty(id) && !this.noteConflicts.has(id)) await this.saveNote(id);
     }
   }
 
   private layout() {
     this.applyViewport();
-    if (this.closeReader) {
-      this.pendingLayout = true;
-      return;
-    }
-    if (this.editingNote) {
+    if (this.closeReader || this.editingNote) {
       this.pendingLayout = true;
       return;
     }
     if (!this.content || !this.groups) return;
+    this.pendingLayout = false;
     const saved = this.resume ?? this.snapshot(this.watch.read());
     const old = this.pages[this.index]?.find(block => block.key === saved.key);
     this.resume = undefined;
@@ -1282,6 +1254,7 @@ class Stage extends Component {
   }
 
   private panel(target?: HTMLElement) {
+    if (this.exiting && target) return;
     this.closeReader?.();
     if (this.editingNote) this.closeNoteEditor();
     const wasActive = this.active;
@@ -1393,6 +1366,19 @@ class Stage extends Component {
     });
     this.app.keymap.pushScope(scope);
     this.register(() => this.app.keymap.popScope(scope));
+    // Keep Tab inside the open dialog, skipping controls in collapsed details.
+    this.registerDomEvent(this.root, 'keydown', e => {
+      if (e.key !== 'Tab' || e.defaultPrevented) return;
+      const dialog = this.unsavedDialog ?? this.notePopup ?? this.active;
+      if (!dialog) return;
+      const controls = dialog.querySelectorAll<HTMLElement>(
+        'textarea:enabled,button:enabled:not(details:not([open]) button),summary');
+      const first = controls[0], last = controls[controls.length - 1];
+      const focused = this.doc.activeElement;
+      if (focused && dialog.contains(focused) && focused !== dialog && focused !== (e.shiftKey ? first : last)) return;
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    });
     // Keep pointer-activated buttons from acquiring keyboard focus on the next keydown.
     this.registerDomEvent(this.root, 'mousedown', e => {
       e.stopPropagation();
@@ -1451,7 +1437,10 @@ class Stage extends Component {
       try {
         const id = decodeURIComponent(anchor.getAttribute('href')!.slice(1));
         if (!id) return undefined;
-        return Array.from(this.content.querySelectorAll<HTMLElement>('[id]')).find(el => el.id === id);
+        // MarkdownRenderer restarts footnote numbering in each manual section.
+        const selector = '#' + CSS.escape(id);
+        return anchor.closest('.sm-section')?.querySelector<HTMLElement>(selector) ??
+          this.content.querySelector<HTMLElement>(selector) ?? undefined;
       } catch { return undefined; }
     };
     // Track swipes before the link lock stops pointerdown on linked images.

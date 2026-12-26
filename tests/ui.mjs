@@ -131,6 +131,18 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await hiddenNav(),1);
     await page.evaluate(()=>plugin.close());
     assert.equal(await hiddenNav(),1);
+    // A read-only native hook still permits fullscreen via the class observer.
+    await page.evaluate(()=>{
+      plugin.app.mobileNavbar.restoreNavigation();
+      Object.freeze(plugin.app.mobileNavbar);
+      openStage();
+    });
+    await check();
+    assert.equal(await hiddenNav(),1);
+    await page.evaluate(()=>plugin.app.mobileNavbar.restoreNavigation());
+    await page.waitForFunction(()=>document.body.classList.contains('is-hidden-nav'));
+    await page.evaluate(()=>plugin.close());
+    assert.equal(await hiddenNav(),0);
     await page.evaluate(()=>{
       plugin.app.mobileNavbar.restoreNavigation();
       platform.isMobile=platform.isPhone=false;
@@ -141,6 +153,20 @@ for(const engine of [webkit,chromium]) {
     const click = selector => page.locator(selector).first().evaluate(b=>b.click());
     const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
     const menu = () => click('header button');
+    for (const name of ['menu','drawer']) {
+      await page.evaluate(name=>{
+        const s=plugin.stage;
+        s.panel(s[name]);
+      },name);
+      await page.keyboard.press('Shift+Tab');
+      assert.equal(await page.evaluate(name=>{
+        const panel=plugin.stage[name];
+        return document.activeElement===panel.querySelector(name==='menu'?'summary':'.sm-exit');
+      },name),true,name+' wraps backwards from the panel');
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(name=>document.activeElement===plugin.stage[name].querySelector('button:enabled'),name),true);
+      await page.evaluate(()=>plugin.stage.panel());
+    }
     assert.equal(await page.locator('.sm-bible .lucide-book-open').count(),1);
     assert.equal(await page.locator('.sm-bible').evaluate(el=>getComputedStyle(el).mixBlendMode),'normal');
     await page.evaluate(()=>{
@@ -218,6 +244,27 @@ for(const engine of [webkit,chromium]) {
     await page.locator('.sm-clock').tap();
     assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
     await page.locator('.sm-clock').tap();
+    // Touch releases implicit pointer capture before the compatibility click.
+    for (const locked of [true,false]) {
+      const afterHold = await page.evaluate(async locked=>{
+        const s=plugin.stage;
+        s.lock(locked);
+        s.watch.reset(true);
+        const fire=type=>s.clock.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:1}));
+        fire('pointerdown');
+        await new Promise(resolve=>setTimeout(resolve,850));
+        fire('pointerup');
+        fire('pointerleave');
+        s.clock.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+        const state=s.watch.read();
+        s.clock.click();
+        const toggled=s.watch.read().running;
+        s.watch.reset();
+        s.lock(true);
+        return {running:state.running,reset:state.elapsed===0,toggled};
+      },locked);
+      assert.deepEqual(afterHold,{running:locked,reset:!locked,toggled:!locked});
+    }
     await page.evaluate(()=>{plugin.stage.requestExit();plugin.stage.requestExit()});
     assert.equal(await page.locator('.stage-mode-overlay').count(),1);
     await page.evaluate(()=>{plugin.close();plugin.app.metadataCache.getFileCache=()=>({frontmatter:{duration:0,stage:{clock:false,plan:false,progress:false,practice:false,bible:false,cues:false,view:'Disposition'}}});openStage()});
@@ -646,6 +693,91 @@ for(const engine of [webkit,chromium]) {
     });
     assert.ok(conflictCleared);
     await page.evaluate(()=>plugin.close());
+    // Only manuscript boxes own editable IDs. An earlier embed may reuse the same ID.
+    await page.evaluate(()=>{
+      window.noteSource='> [!notiz-id] Frage\n> Alt';
+      const box='<div class="callout" data-callout="notiz-id"><div class="callout-content">Alt</div></div>';
+      window.fixture='<div class="internal-embed">'+box+'</div>'+box;
+      openStage();
+    });
+    await check();
+    assert.equal(await page.locator('.internal-embed .sm-note').count(),0);
+    assert.equal(await page.locator('.sm-section > .sm-note').count(),1);
+    // A quick undo must win even if the intermediate preview is still being rendered.
+    await page.evaluate(async()=>{
+      const s=plugin.stage, box=s.content.querySelector('.sm-note');
+      const intermediate=s.previewNote('id',box,'Zwischenstand');
+      await s.previewNote('id',box,'Alt');
+      await intermediate;
+    });
+    assert.equal(await noteBox.locator('.sm-note-view').textContent(),'Alt');
+    await noteBox.click();
+    await page.evaluate(()=>{window.noteSource=window.noteSource.replace('Alt','Extern')});
+    await input.fill('Lokal');
+    await popup.locator('.sm-note-done').click();
+    await page.waitForFunction(()=>plugin.stage.noteConflicts.has('id'));
+    await menu();
+    await label('Notizboxen');
+    await check();
+    assert.equal(await noteBox.count(),0);
+    await page.evaluate(()=>{const s=plugin.stage;s.panel();s.requestExit();s.requestExit()});
+    await page.waitForSelector('.sm-unsaved-dialog');
+    assert.equal(await page.evaluate(()=>plugin.stage.noteValues.get('id')),'Lokal');
+    await click('.sm-unsaved-dialog .is-danger');
+    assert.equal(await page.evaluate(()=>window.noteSource),'> [!notiz-id] Frage\n> Extern');
+    // A failed save can be retried on exit. Explicitly discarding must stop all retries.
+    await page.evaluate(()=>{
+      window.originalProcess=plugin.app.vault.process;
+      window.attempts=0;
+      plugin.app.vault.process=async(...args)=>{
+        if (++window.attempts<=2) throw Error('Offline');
+        return window.originalProcess(...args);
+      };
+      openStage();
+    });
+    await check();
+    await noteBox.click();
+    await input.evaluate(el=>{
+      el.value='Verwerfen';
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      document.querySelector('.sm-note-done').click();
+    });
+    await page.waitForFunction(()=>window.attempts===1 && !plugin.stage.noteSavePromises.size);
+    await page.evaluate(()=>{const s=plugin.stage;s.requestExit();s.requestExit()});
+    await page.waitForSelector('.sm-unsaved-dialog');
+    await click('.sm-unsaved-dialog .is-danger');
+    assert.deepEqual(await page.evaluate(()=>{
+      plugin.app.vault.process=window.originalProcess;
+      return [window.attempts,window.noteSource,!!plugin.stage];
+    }),[2,'> [!notiz-id] Frage\n> Extern',false]);
+    // Disable editing while an older save is in flight. The last edit must
+    // reach both the file and the source used to render the static callout.
+    await page.evaluate(()=>{
+      const gate=new Promise(resolve=>{window.finishWrite=resolve});
+      plugin.app.vault.process=async(...args)=>{await gate;return window.originalProcess(...args)};
+      openStage();
+    });
+    await check();
+    await noteBox.click();
+    await input.evaluate(el=>{
+      el.value='Erste Fassung';
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      void plugin.stage.saveNote('id');
+      el.value='Letzte Fassung';
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      document.querySelector('.sm-note-done').click();
+    });
+    await menu();
+    await label('Notizboxen');
+    await page.evaluate(()=>window.finishWrite());
+    await check();
+    assert.deepEqual(await page.evaluate(()=>{
+      const s=plugin.stage;
+      plugin.app.vault.process=window.originalProcess;
+      const state=[s.prefs.notes,window.noteSource,s.source===window.noteSource,s.unsavedNoteIds()];
+      plugin.close();
+      return state;
+    }),[false,'> [!notiz-id] Frage\n> Letzte Fassung',true,[]]);
     await page.evaluate(()=>{
       window.noteSource=[
         '## Smart','',
@@ -714,8 +846,22 @@ for(const engine of [webkit,chromium]) {
     await page.locator('.footnote-ref a').click();
     assert.equal(await page.evaluate(()=>plugin.stage.index),1);
     await page.evaluate(()=>{plugin.stage.lock(false);plugin.close()});
+    // Each manual section is rendered independently and can reuse the same footnote IDs.
+    await page.evaluate(()=>{
+      plugin.app.workspace.getActiveViewOfType=()=>({file:{path:'Sections.md'},containerEl:document.body,
+        editor:{getValue:()=>'A[^1]\n<!-- page -->\nB[^1]\n\n[^1]: Quelle'}});
+      openStage();
+    });
+    await check();
+    await page.evaluate(()=>{plugin.stage.lock(true);plugin.stage.go(2)});
+    await page.locator('.footnote-ref a:visible').click();
+    assert.equal(await page.evaluate(()=>plugin.stage.index),3);
+    await page.locator('.footnote-backref:visible').click();
+    assert.equal(await page.evaluate(()=>plugin.stage.index),2);
+    await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       window.fixture='<h2>A</h2><p>Text</p>';
+      plugin.app.workspace.getActiveViewOfType=()=>({file:{path:'Clock.md'},containerEl:document.body,editor:{getValue:()=>'Test'}});
       plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{clock:'time',preview:false}}});
       openStage();
     });

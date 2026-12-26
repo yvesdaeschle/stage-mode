@@ -86,8 +86,10 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     }, 800);
   });
   component.registerDomEvent(pill, 'pointerup', cancelHold);
-  for (const event of ['pointercancel', 'pointerleave'] as const)
-    component.registerDomEvent(pill, event, () => { cancelHold(); reset = false; });
+  // Touch can fire pointerleave between pointerup and click. Keep a completed
+  // hold consumed until that click or the next pointerdown.
+  component.registerDomEvent(pill, 'pointerleave', cancelHold);
+  component.registerDomEvent(pill, 'pointercancel', () => { cancelHold(); reset = false; });
   component.registerDomEvent(pill, 'contextmenu', e => e.preventDefault());
   component.registerDomEvent(win, 'blur', () => { cancelHold(); reset = false; });
   component.registerDomEvent(pill.ownerDocument, 'visibilitychange', () => {

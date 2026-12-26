@@ -19,6 +19,8 @@ assert.deepEqual(found('Joh 3:16, 18'), ['Joh 3:16, 18']);
 // Abbreviations, separators, umlauts.
 assert.deepEqual(found('Siehe Ps 37:10, 1Mo 49:33 und Mt 24:14.'), ['Ps 37:10', '1Mo 49:33', 'Mt 24:14']);
 assert.deepEqual(found('Siehe 1. Mose 49,14 und Off 21:3, 4'), ['1. Mose 49,14', 'Off 21:3, 4']);
+assert.deepEqual(found('1. Mose 49.14 und Ps 23.1–3.'), ['1. Mose 49.14', 'Ps 23.1–3']);
+assert.deepEqual(key('Joh 3:16, 17'), ['43|3|16||17']);
 assert.deepEqual(found('Röm 8:28 Matthaeus 24:14 Sprüche 3:5'), ['Röm 8:28', 'Matthaeus 24:14', 'Sprüche 3:5']);
 assert.deepEqual(found('Mattha\u0308us 24:14'), ['Mattha\u0308us 24:14']);
 assert.deepEqual(found('1. Mose 49:14 mit NBSP: 1.\u00a0Mose 49:14'), ['1. Mose 49:14', '1.\u00a0Mose 49:14']);
@@ -34,6 +36,8 @@ for (const quiet of [
   'Um 14:30 Uhr, Verhältnis 3:1, Seite 22:5.',
   'Termin Mi 5, 6 Uhr und mal 3, 5 so viel, es ist da 2, 3 Wochen her',
   'Am 5:10 Uhr und am 9:15',
+  'Am 1.5.2025, Termin Mi 9.15 Uhr',
+  'Ps 23:1600 und Joh 3:1001',
   'Psalm 999:1 und Psalm 151:1',
   'Das Buch 1. Mose erzählt viel. Matthäus schrieb.',
   'Ca. 1,5 Stunden, Abs. 6, 7, nach Rom. 12,5 Stunden',
@@ -47,6 +51,12 @@ for (const quiet of [
 assert.deepEqual(found('- Jes 40:8\n\n- 12 Punkte\n'), ['Jes 40:8']);
 assert.deepEqual(found('Siehe Jes 40:8, 12 Punkte dazu.'), ['Jes 40:8']);
 assert.deepEqual(found('Joh 3:16, 1Ti 2:5'), ['Joh 3:16', '1Ti 2:5']);
+assert.deepEqual(found('Ps 23:1, 2Ti 1:7'), ['Ps 23:1', '2Ti 1:7']);
+assert.deepEqual(found('Ps 23:1, 2. Timotheus 1:7'), ['Ps 23:1', '2. Timotheus 1:7']);
+assert.deepEqual(found('Ps 23:1, 2, 3. Mose 4:3'), ['Ps 23:1, 2', '3. Mose 4:3']);
+assert.deepEqual(found('Joh 3:16, 17 Punkte'), ['Joh 3:16']);
+assert.deepEqual(found('Joh 3:16; 2:1500'), ['Joh 3:16']);
+assert.deepEqual(found('Jud 1, 2Ti 1:7'), ['Jud 1', '2Ti 1:7']);
 assert.deepEqual(found('3. Joh 14:27'), ['Joh 14:27']);
 
 // Positions point into the original text.

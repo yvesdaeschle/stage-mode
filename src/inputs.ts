@@ -92,10 +92,18 @@ export function noteDefs(markdown: string): NoteDef[] {
 export function replaceNoteBody(markdown: string, id: string, value: string): string | null {
   const def = noteDefs(markdown).find(item => item.id === id.toLowerCase());
   if (!def) return null;
+  return writeNoteBody(markdown, def, value);
+}
+
+/** The definition must come from this same Markdown snapshot. */
+export function writeNoteBody(markdown: string, def: NoteDef, value: string): string {
   const lines = markdown.split('\n');
-  const eol = lines[def.header]?.endsWith('\r') ? '\r' : '';
+  // A header at EOF has no separator of its own. Inherit the preceding one.
+  const sample = def.bodyStart < lines.length ? def.header : def.header - 1;
+  const eol = lines[sample]?.endsWith('\r') ? '\r\n' : '\n';
+  const header = lines.slice(0, def.bodyStart).join('\n').replace(/\r$/, '');
   const normalized = normalizeNoteValue(value);
-  const body = normalized ? normalized.split('\n').map(line => (line ? `> ${line}` : '>') + eol) : [];
-  lines.splice(def.bodyStart, def.bodyEnd - def.bodyStart, ...body);
-  return lines.join('\n');
+  const body = normalized ? eol + normalized.split('\n').map(line => line ? `> ${line}` : '>').join(eol) : '';
+  const tail = def.bodyEnd < lines.length ? eol + lines.slice(def.bodyEnd).join('\n') : '';
+  return header + body + tail;
 }
