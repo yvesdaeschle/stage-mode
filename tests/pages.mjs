@@ -158,3 +158,36 @@ const items = [{top:0,height:60},{top:60,height:30,list:1},{top:90,height:30,lis
 assert.deepEqual(paginate(items,'auto',100).map(p=>p.length),[1,2]);
 assert.deepEqual(paginate([{top:0,height:60},{top:60,height:20,keep:true},{top:80,height:30}],'hybrid',100).map(p=>p.length),[1,2]);
 assert.equal(paginate([{top:0,height:10},h2],'auto',100,true).length,2);
+// Long lists split at overflow instead of pulling earlier items off a sparse page.
+const longList = [
+  {top:0,height:20,heading:2},
+  {top:20,height:15,list:2},
+  {top:35,height:15,list:2},
+  {top:50,height:15,list:2},
+  {top:65,height:25,list:2},
+  {top:90,height:45,list:2},
+  {top:135,height:45,list:2}
+];
+assert.deepEqual(paginate(longList,'hybrid',100).map(p=>p.length),[5,2]);
+// A list directly under H2 whose items fit alone but exceed limit with H2 must split cleanly (no forced scroll).
+const listUnderH2 = [
+  {top:0,height:30,heading:2},
+  {top:30,height:30,list:3},
+  {top:60,height:30,list:3},
+  {top:90,height:30,list:3}
+];
+assert.deepEqual(paginate(listUnderH2,'hybrid',100).map(p=>p.length),[3,1]);
+// Short list with its H3 heading moves together when preceded by earlier content.
+const headedShortList = [
+  {top:0,height:60},
+  {top:60,height:15,heading:3},
+  {top:75,height:20,list:4},
+  {top:95,height:20,list:4}
+];
+assert.deepEqual(paginate(headedShortList,'hybrid',100).map(p=>p.length),[1,3]);
+// A cue directly under H2 must not pull H2 into an overflowing scrolling page.
+assert.deepEqual(paginate([
+  {top:0,height:30,heading:2},
+  {top:30,height:20,keep:true},
+  {top:50,height:70}
+],'hybrid',100).map(p=>p.length),[2,1]);
