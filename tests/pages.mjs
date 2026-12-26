@@ -240,4 +240,30 @@ assert.deepEqual(paginate([
   {top:160,height:40,list:6}
 ],'hybrid',100).map(p=>p.length),[1,3,1]);
 
+// Balance only automatic, sparse tails with eligible smart blocks.
+function flow(parts, mode='hybrid') {
+  let top=0;
+  const input=parts.map(([height,props={paragraph:true}])=>{
+    const block={top,height,...props};
+    top+=height;
+    return block;
+  });
+  const result=paginate(input,mode,100);
+  assert.deepEqual(result.flat(),input);
+  return result.map(p=>p.length);
+}
+const li={list:1}, h3={heading:3};
+for(const mode of ['hybrid','auto']) {
+  assert.deepEqual(flow([[55],[40],[15]],mode),[1,2]);
+  assert.deepEqual(flow([[55],[40],[15,{paragraph:true,start:true}]],mode),[2,1]);
+  assert.deepEqual(flow([[55],[40,{}],[15]],mode),[2,1]); // unrelated block, e.g. a note
+  assert.deepEqual(flow([[55],[15,h3],[15],[35]],mode),[1,3]);
+  assert.deepEqual(flow([[55],[15,h3],[15],[80]],mode),[3,1]);
+  assert.deepEqual(flow(Array.from({length:6},()=>[20,li]),mode),[3,3]);
+  assert.deepEqual(flow([[55],[20,li],[20,li],[15]],mode),[1,3]);
+  assert.deepEqual(flow([[55],[40],[15]],'hr'),[3]);
+  assert.deepEqual(flow([[55],[40],[15]],'h2'),[3]);
+}
+assert.deepEqual(flow([[55],[40],[15],[10,{heading:2}],[20]]),[1,2,2]);
+assert.deepEqual(flow([[55],[40],[15],[10,{paragraph:true,start:true}]]),[1,2,1]);
 console.log('Page tests passed');

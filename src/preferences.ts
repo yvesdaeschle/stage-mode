@@ -82,10 +82,17 @@ function optionLabel<K extends Exclude<keyof Prefs, 'size'>>(field: K, option: P
   return map[option as Mode];
 }
 
+export function menuSection(menu: HTMLElement, name: string) {
+  const section = menu.createEl('details');
+  section.createEl('summary', { text: name });
+  return section;
+}
+
 export function setupMenu(
   root: HTMLElement,
   menu: HTMLElement,
   override: unknown,
+  toggleLock: () => void,
   change: (mode: Mode, rerender: boolean, relayout: boolean) => void,
 ) {
   const t = messages();
@@ -112,15 +119,15 @@ export function setupMenu(
     apply();
     change(mode, rerender, relayout);
   }
-  function row(id: string, name: string) {
-    const label = menu.createDiv({ cls: 'sm-label', text: name });
+  function row(parent: HTMLElement, id: string, name: string) {
+    const label = parent.createDiv({ cls: 'sm-label', text: name });
     label.id = 'sm-menu-' + id;
-    const group = menu.createDiv({ cls: 'sm-row' });
+    const group = parent.createDiv({ cls: 'sm-row' });
     group.setAttribute('role', 'group');
     group.setAttribute('aria-labelledby', label.id);
     return group;
   }
-  const sizes = row('size', t.fontSize);
+  const sizes = row(menu, 'size', t.fontSize);
   const smaller = button(sizes, 'A−', () => { prefs.size = Math.max(minSize, prefs.size - 2); save(); });
   const value = sizes.createSpan();
   value.setAttribute('aria-live', 'polite');
@@ -131,11 +138,12 @@ export function setupMenu(
     larger.disabled = prefs.size >= maxSize;
   });
   function choices<K extends Exclude<keyof Prefs, 'size'>>(
+    parent: HTMLElement,
     field: K,
     name: string,
     options: Record<Prefs[K], string | number>,
   ) {
-    const group = row(field, name);
+    const group = row(parent, field, name);
     for (const option of Object.keys(options) as Prefs[K][]) {
       const item = button(group, optionLabel(field, option), () => {
         if ((field === 'breaks' ? mode : prefs[field]) === option) return;
@@ -153,10 +161,12 @@ export function setupMenu(
         String((field === 'breaks' ? mode : prefs[field]) === option)));
     }
   }
-  choices('font', t.font, fonts);
-  choices('theme', t.theme, themes);
-  choices('space', t.spacing, spacing);
-  choices('breaks', t.pageBreaks, modes);
+  choices(menu, 'theme', t.theme, themes);
+  choices(menu, 'breaks', t.pageBreaks, modes);
+  const lockButton = button(menu.createDiv('sm-actions'), t.lock, toggleLock);
+  const typography = menuSection(menu, t.typography);
+  choices(typography, 'font', t.font, fonts);
+  choices(typography, 'space', t.spacing, spacing);
   apply();
-  return mode;
+  return { mode, lockButton };
 }

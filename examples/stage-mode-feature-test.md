@@ -3,24 +3,27 @@ duration: 2
 breaks: hybrid
 stage:
   warning: 15
+  sectionTime: true
   preview: true
   biblePreview: true
   awake: true
 ---
 # Stage Mode – Funktionstest
 
-Öffne diese Notiz in Stage Mode (Befehlspalette oder Symbol in der Seitenleiste) und arbeite die Seiten von oben nach unten durch. Jeder Abschnitt ist ein Testbereich; die Anweisungen sagen, worauf du achten oder was du antippen sollst. Diese Datei übt auch die **Notizboxen aus 1.6.0** am Ende. Ein Fußnoten-Test steckt in diesem ersten Absatz.[^test] Klicke die hochgestellte 1: Stage Mode blättert zur Definition am Ende dieses Textabschnitts und scrollt sie in Sicht; der ↩-Link springt zurück. Das funktioniert auch bei aktiver Sperre (siehe Abschnitt 10).
+Öffne diese Notiz in Stage Mode (Befehlspalette oder Symbol in der Seitenleiste) und arbeite die Seiten von oben nach unten durch. Jeder Abschnitt ist ein Testbereich; die Anweisungen sagen, worauf du achten oder was du antippen sollst. Diese Datei übt auch die **Notizboxen** am Ende. Ein Fußnoten-Test steckt in diesem ersten Absatz.[^test] Klicke die hochgestellte 1: Stage Mode blättert zur Definition am Ende dieses Textabschnitts und scrollt sie in Sicht; der ↩-Link springt zurück. Das funktioniert auch bei aktiver Sperre (siehe Abschnitt 10).
 
-## 1 · Timer
+## 1 · Timer (0,5 Min.)
 
 - Tippe oben in der Mitte auf die Uhr: Der **2-Minuten-Countdown** startet (aus `duration: 2`).
 - Erneut tippen: Pause. Erneut tippen: weiter.
 - **Uhr lange drücken (~0,8 s):** Der Timer stoppt und setzt auf 2:00 zurück.
 - Starte ihn und lass ihn laufen: In den letzten 15 Sekunden wechselt die Uhr zur **Warnfarbe** (siehe `warning: 15` im Frontmatter dieser Notiz). Bei null wird sie rot und zählt die überzogene Zeit mit Minuszeichen weiter.
 - Ohne `duration` zählt die Uhr aufwärts; `duration: 0` zählt immer aufwärts. Gebrochene Werte wie `duration: 2.5` sind erlaubt (Minuten). Denselben Warnwert kannst du in den Plugin-Einstellungen unter **Warnung vor Ablauf** für alle Notizen einstellen (0 = aus; gilt ab dem nächsten Öffnen) — diese Notiz überschreibt ihn mit 15.
-- **Uhr umschalten:** Öffne **Aa → Optionen für diese Sitzung** und wähle unter **Uhr** direkt **Stoppuhr**, **Uhrzeit** (zeigt die aktuelle Ortszeit im Format `HH:MM`, nicht antippbar) oder **Aus** (Uhr ausgeblendet). Der aktive Modus ist hervorgehoben. In der Bibel-Leseansicht bleibt die Uhr auch bei „Aus“ sichtbar. Derselbe Modus steht in den Plugin-Einstellungen unter **Zeit und Gliederung → Uhr** bzw. im Frontmatter als `stage: { clock: timer | time | off }`.
+- **Uhr umschalten:** Öffne **Aa → Uhr und Fortschritt** und wähle unter **Uhr** direkt **Stoppuhr**, **Uhrzeit** (zeigt die aktuelle Ortszeit im Format `HH:MM`, nicht antippbar) oder **Aus** (Uhr ausgeblendet). Der aktive Modus ist hervorgehoben. In der Bibel-Leseansicht bleibt die Uhr auch bei „Aus“ sichtbar. Derselbe Modus steht in den Plugin-Einstellungen unter **Zeit und Gliederung → Uhr** bzw. im Frontmatter als `stage: { clock: timer | time | off }`.
 
-## 2 · Navigation
+Unter der Gesamtzeit steht zunächst **Abschnitt 00:30**. Blättere bei laufender Uhr in den nächsten Abschnitt. Dort steht anfangs **Abschnitt 01:00**. Beim Zurückblättern läuft die Restzeit des ersten Abschnitts weiter. Ab Abschnitt 3 fehlt die Zeitangabe und die zweite Zeile verschwindet.
+
+## 2 · Navigation (1 Min.)
 
 **Tastatur / Presenter:** `→`, `Bild ↓`, `Leertaste` = weiter · `←`, `Bild ↑`, `Umschalt+Leertaste` = zurück · `Pos1` / `Ende` = erste / letzte Seite. Einmal `Esc` öffnet die Beenden-Leiste (oder schließt ein Menü), zweimal `Esc` innerhalb von 3 Sekunden beendet Stage Mode. Mit `Tab` fokussierte Schaltflächen aktiviert die `Leertaste` — zum Blättern weiterhin die Pfeiltasten nutzen.
 
@@ -51,7 +54,7 @@ Text nach der Linie – hat dich der Modus `hr` auf eine neue Seite gebracht?
 ## 4 · Darstellung (Aa-Menü)
 
 - **A− / A+** ändert die Schriftgröße (Grenzen: 10 px bis 52 px, die Schaltflächen werden an den Grenzen deaktiviert); der Inhalt passt sich der neuen Größe an.
-- Wechsle **Schriftart** (Sans, Offen, Serif, Theme = deine Obsidian-Schrift), **Zeilenabstand** (Kompakt / Normal / Luftig) und **Thema** — probiere **Gelb** (das warme Gelb einer Moderationskarte), Hell, Dunkel und Papier. Auch Callouts bleiben in Hell/Dunkel lesbar, egal welche Darstellung der Vault nutzt.
+- Öffne **Schrift und Zeilenabstand**. Wechsle **Schriftart** (Sans, Offen, Serif, Theme = deine Obsidian-Schrift), **Zeilenabstand** (Kompakt / Normal / Luftig) und **Thema** — probiere **Gelb** (das warme Gelb einer Moderationskarte), Hell, Dunkel und Papier. Auch Callouts bleiben in Hell/Dunkel lesbar, egal welche Darstellung der Vault nutzt.
 - Das sind Geräteeinstellungen: Schließe Stage Mode und öffne sie erneut — deine Wahl ist noch da.
 - Verändere die Fenstergröße oder drehe das Gerät (Hoch-/Querformat): Die Seiten teilen sich neu auf, deine Position bleibt erhalten.
 - **Fetter Text erscheint wie mit gelbem Textmarker markiert**, solange „Kernaussagen“ an ist — wie dieser Satz (der Text bleibt fett und in normaler Farbe). Schalte die Option in den Sitzungsoptionen aus und wieder ein, um den Unterschied zu sehen.
@@ -73,7 +76,7 @@ Kleine Überschriften erscheinen kleiner, Listen und Zitate bleiben lesbar; numm
 
 ## 5 · Gliederung und Vorschauen
 
-Tippe auf die **Seitenzahl** (oben rechts) oder auf die Mitte-Leiste: Die **Gliederung** öffnet sich. Die aktuelle Seite ist markiert, Überschriften werden zu Einträgen, und der letzte Eintrag führt zu **Beenden …**. Springe von hier zur ersten und zur letzten Seite.
+Tippe auf die **Seitenzahl** (oben rechts) oder auf die Mitte-Leiste: Die **Gliederung** öffnet sich. Die aktuelle Seite ist markiert, Überschriften werden zu Einträgen, und der letzte Eintrag führt zu **Beenden …**. Springe von hier zur ersten und zur letzten Seite. Halte die Seitenzahl gedrückt. Tippe im Feld **Zu Seite** eine gültige Zahl ein und dann auf **Los**. Bei einer zu großen Zahl muss das Feld geöffnet bleiben.
 
 Die Zeile unten in der Mitte zeigt die nächste Seite an („Nächste Zeile“, für diese Notiz per `preview: true` eingeschaltet). Die Vorschau für die nächste Seite ist besonders, weil sie mit einer Bibel-Lesekarte beginnt:
 
@@ -146,7 +149,7 @@ Ziele mit Vorrang vor dem Blättern — nichts davon sollte die Seite wechseln: 
 
 ![[ueberflieger.jpg|400]]
 
-Auch Tippen oder Wischen auf dem Bild darf nicht die Seite wechseln.
+Tippen auf das Bild darf keine Seite umblättern. Eine horizontale Wischgeste auf dem Bild blättert weiter.
 
 | Funktion | Wo |
 | --- | --- |
@@ -158,9 +161,9 @@ Auch Tippen oder Wischen auf dem Bild darf nicht die Seite wechseln.
 ```
 Ein Seitenumbruch-Kommentar in einem Codeblock darf die Seite nicht teilen.
 
-## 9 · Notizboxen (neu in 1.6.0)
+## 9 · Notizboxen
 
-Klicke oder tippe in die Box unten und schreibe. Die Box beginnt mit dem gespeicherten Text, einschließlich der Leerzeile und der zitierten Zeile. Warte einen Moment — der Status am Box-Titel sollte zu **Gespeichert** wechseln. Schließe Stage Mode und öffne diese Notiz erneut: Dein Text ist noch da, weil er in diese Datei zurückgeschrieben wurde. Prüfe auch den Quelltext im Editor. Optionaler Leertest: Lösche den gesamten Text dieser Box — nach dem Speichern und erneutem Öffnen ist sie leer (die Box-Zeile bleibt, nur ihr Text verschwindet).
+Klicke oder tippe in die Box unten und schreibe. Die Box beginnt mit dem gespeicherten Text, einschließlich der Leerzeile und der zitierten Zeile. Solange der Text ungespeichert ist, zeigt die Seitenzahl einen kleinen Punkt. Warte einen Moment. Bei **Gespeichert** verschwindet der Punkt wieder. Schließe Stage Mode und öffne diese Notiz erneut: Dein Text ist noch da, weil er in diese Datei zurückgeschrieben wurde. Prüfe auch den Quelltext im Editor. Optionaler Leertest: Lösche den gesamten Text dieser Box — nach dem Speichern und erneutem Öffnen ist sie leer (die Box-Zeile bleibt, nur ihr Text verschwindet).
 
 > [!notiz-antworten] Antworten aus dem Publikum
 >
@@ -168,7 +171,7 @@ Klicke oder tippe in die Box unten und schreibe. Die Box beginnt mit dem gespeic
 >
 > > Eine zitierte Zeile bleibt ein Zitat
 
-Diese zweite Box beginnt leer mit drei Zeilen. Schreibe ein gutes Dutzend Zeilen: Sie wächst und scrollt ab der Höhenbegrenzung innen. Pfeiltasten, `Leertaste`, `Pos1`/`Ende` und `Enter` bearbeiten den Text — sie dürfen keine Seiten umblättern. `Esc` verlässt zuerst die Box; ein zweites `Esc` beendet. Verlasse die Box (tippe außerhalb): Der folgende Text darf auf die nächste Seite rutschen.
+Diese zweite Box beginnt leer mit drei Zeilen. Schreibe ein gutes Dutzend Zeilen: Sie wächst und scrollt ab der Höhenbegrenzung innen. Pfeiltasten, `Leertaste`, `Pos1`/`Ende` und `Enter` bearbeiten den Text — sie dürfen keine Seiten umblättern. `Esc` schließt zuerst die Box. Zwei weitere Tastendrücke beenden den Vortrag. Verlasse die Box (tippe außerhalb): Der folgende Text darf auf die nächste Seite rutschen.
 
 > [!notiz-leer] Leere Box – hier viel schreiben
 
@@ -203,11 +206,9 @@ In einem Codeblock wird aus einer Notizbox kein Eingabefeld — sie bleibt sicht
 
 Öffne **Aa → Sperren**: Während der Sperre wird die Aa-Schaltfläche zum Schloss (tippe sie oben links zum Entsperren an; sonst enthält das Aa-Menü „Entsperren“). Teste: Das Erscheinungsbild-Menü ist verborgen, Links sind nicht anklickbar (Ausnahme: Fußnoten — die 1 im ersten Absatz springt auch gesperrt zur Definition), das lange Drücken zum Zurücksetzen der Uhr ist blockiert, **Beenden** ist blockiert, bis entsperrt wird — aber Blättern (auch ‹/›), Gliederung, Uhr starten/pausieren und das Schreiben in Notizboxen funktionieren weiter.
 
-Schalte in **Aa → Optionen für diese Sitzung** jeden Schalter einmal um und beobachte die Wirkung: Uhr (Stoppuhr → Uhrzeit → Aus → Stoppuhr), Fortschrittsbalken, Vorschauen, Kernaussagen (Textmarker), Smart-Zusammenhalt, Regiehinweise, Bibel-Vergrößerung (Titel antippen funktioniert dann nicht mehr), Bibel-Vorschau, automatische Erkennung und **Notizboxen** aus (Boxen werden normale Callouts mit ihrem gespeicherten Text) und wieder an. Auch die vier Sperre-Teilschalter (**Sperre schützt Darstellung / Links / die Uhr / vor Beenden**) kannst du einzeln umschalten — ihre Wirkung siehst du erst bei aktiver Sperre. Nicht in den Sitzungs-Schaltern stehen **Gesperrt starten**, **Bildschirm wach halten** und **Sync Engine pausieren**: Sie wirken aus den Plugin-Einstellungen (bzw. aus dem Frontmatter, `lock`/`awake`).
+Probiere die vier Gruppen im **Aa-Menü** aus. Unter **Schrift und Zeilenabstand** änderst du die Lesbarkeit. **Bibel und Regie** steuert die Hervorhebungen, die Lesestellenvorschau und die Vergrößerung. Unter **Uhr und Fortschritt** wechselst du den Uhrmodus und schaltest Abschnittszeit und Fortschritt ein und aus. Unter **Weitere Optionen** findest du Notizboxen, Zusammenhalt, Textvorschau, Kernaussagen und die vier Schutzbereiche. Teste letztere bei aktiver Sperre.
 
 **Wiederaufnahme:** Verlasse Stage Mode mitten auf einer Seite bei laufendem Timer und öffne diese Notiz innerhalb von fünf Minuten erneut — du kehrst zur selben Seite zurück und der Timer lief weiter (die Unterbrechung zählt nicht mit). Ein pausierter Timer bleibt stehen. Nach einem Obsidian-Neustart ist der Zustand weg. Umgeschaltete Sitzungs-Optionen bleiben bei der Wiederaufnahme erhalten, solange sich der zugehörige Wert in den Plugin-Einstellungen oder im Frontmatter nicht geändert hat.
-
-**Sync Engine (optional):** Aktiviere „Sync Engine pausieren“ in den Plugin-Einstellungen, starte Stage Mode und prüfe bei den Community-Plugins, dass Sync Engine entladen ist; beim Beenden wird sie neu geladen. Ein laufender Abgleich darf zuerst fertig werden (Stage Mode prüft alle zwei Sekunden auf Leerlauf). Gelingt die Pause nicht sicher — etwa bei unbekanntem Status — meldet Stage Mode das per Hinweis und Sync Engine bleibt aktiv. Wird sie während des Vortrags von dir deaktiviert, lädt Stage Mode sie beim Beenden nicht neu.
 
 **Bildschirm wach halten** ist für diese Notiz an: Lass das Gerät eine Minute im Leerlauf — der Bildschirm sollte an bleiben (sofern dein Gerät das unterstützt).
 

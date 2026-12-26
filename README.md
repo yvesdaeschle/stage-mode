@@ -95,8 +95,8 @@ Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizb
 ## Einen Vortrag starten
 
 1. Öffne eine Markdown-Notiz und starte Stage Mode über **Stage Mode: Öffnen** (engl. **Stage Mode: Open**) in der Befehlspalette oder über das Präsentationssymbol in der Seitenleiste. Ohne geöffnete Markdown-Notiz erscheint ein Hinweis. Auf dem Handy öffnet Stage Mode die Notiz in einem bildschirmfüllenden Modal.
-2. Unter **Aa** stellst du Schriftgröße (10–52 px in Zweierschritten), Schriftart (**Sans**, **Offen**, **Serif** oder **Theme** = deine Obsidian-Schrift), Zeilenabstand (**Kompakt**, **Normal**, **Luftig**) und Farbschema (**Papier**, **Gelb**, **Hell**, **Dunkel**) ein. Das warme Gelb einer Moderationskarte findest du unter **Aa → Thema → Gelb**. Die Seiten passen sich an Fenstergröße und Drehung an und lassen Platz für Aussparungen oder den Home-Indikator. Bei reduzierter Bewegung entfällt die Einblend-Animation der Gliederung. Die dünne Leiste am unteren Rand zeigt den Seitenfortschritt.
-3. Tippe auf die Uhr oben in der Mitte, sobald dein Vortrag beginnt; ein weiterer Tipp pausiert sie. Standardmäßig ist die Uhr eine Stoppuhr. Unter **Einstellungen → Stage Mode → Zeit und Gliederung** oder in den Sitzungsoptionen stellst du sie auf die aktuelle Uhrzeit um oder blendest sie aus.
+2. Im **Aa-Menü** erreichst du Schriftgröße (10–52 px in Zweierschritten), Thema, Seitenumbruch und Sperre direkt. Unter **Schrift und Zeilenabstand** wählst du die Schriftart und den Zeilenabstand. Die Seiten passen sich an Fenstergröße und Drehung an.
+3. Tippe auf die Uhr oben in der Mitte, sobald dein Vortrag beginnt. Ein weiterer Tipp pausiert sie. Unter **Aa → Uhr und Fortschritt** kannst du dir die aktuelle Uhrzeit anzeigen lassen, die Uhr ausblenden oder die Restzeit für einzelne Abschnitte aktivieren.
 4. Zum Beenden drückst du zweimal <kbd>Esc</kbd> innerhalb von drei Sekunden. Auf dem Touchscreen tippst du in die Mitte, dann auf **Beenden** und **Beenden?**. Bei großen Bildern oder Callouts erreichst du **Beenden …** auch über die Seitenzahl oben rechts.
 
 > [!TIP]
@@ -109,7 +109,8 @@ Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizb
 | Weiter | <kbd>→</kbd>, <kbd>Bild ↓</kbd> (`PageDown`) oder <kbd>Leertaste</kbd> | Rechts tippen oder nach links wischen |
 | Zurück | <kbd>←</kbd>, <kbd>Bild ↑</kbd> (`PageUp`) oder <kbd>Umschalt</kbd> + <kbd>Leertaste</kbd> | Links tippen oder nach rechts wischen |
 | Zum Anfang oder Ende | <kbd>Pos1</kbd> (`Home`) oder <kbd>Ende</kbd> (`End`) | Erste oder letzte Seite in der Gliederung wählen |
-| Gliederung öffnen | | Oben rechts auf die Seitenzahl tippen |
+| Gliederung öffnen | Seitenzahl mit <kbd>Tab</kbd> fokussieren und <kbd>Enter</kbd> drücken | Oben rechts auf die Seitenzahl tippen |
+| Direkt zu einer Seite | Auf der Seitenzahl <kbd>Umschalt</kbd> + <kbd>Enter</kbd> drücken, Nummer eingeben und mit <kbd>Enter</kbd> bestätigen | Seitenzahl 0,6 Sekunden gedrückt halten, Nummer eingeben und **Los** antippen |
 | Vorherige / nächste Seite | | Schaltflächen `‹` / `›` an den Rändern (an Anfang und Ende deaktiviert) |
 | Bibel-Leseansicht öffnen / schließen | Titel mit <kbd>Tab</kbd> fokussieren, <kbd>Enter</kbd> zum Öffnen; <kbd>Enter</kbd> oder <kbd>Esc</kbd> zum Schließen | Titelzeile antippen / in die Leseansicht tippen |
 | Menü oder Gliederung schließen | <kbd>Esc</kbd> | Außerhalb des Menüs tippen |
@@ -124,7 +125,17 @@ Das Beenden ist zweistufig: Einmal <kbd>Esc</kbd> oder **Beenden** bereitet es v
 
 ## Manuskript und Optionen
 
-Unter **Einstellungen → Stage Mode** legst du die Standardwerte für deinen Vault fest; Änderungen gelten ab dem nächsten Öffnen. **Aa → Optionen für diese Sitzung** enthält die Schnellschalter für die laufende Sitzung, unter **Uhr** die Auswahl zwischen Stoppuhr, Uhrzeit und Aus. Schrift, Farbschema, Zeilenabstand und Standard-Seitenumbruch merkst du dir pro Gerät.
+Unter **Einstellungen → Stage Mode** legst du die Standardwerte für deinen Vault fest. Änderungen gelten ab dem nächsten Öffnen. Das **Aa-Menü** bündelt die Einstellungen für den laufenden Vortrag.
+
+| Bereich | Einstellungen |
+| --- | --- |
+| Direkt im Aa-Menü | Schriftgröße, Thema (Papier, Gelb, Hell, Dunkel), Seitenumbruch und Sperre |
+| Schrift und Zeilenabstand | Sans, Offen, Serif oder Theme (Obsidian-Schrift) und Kompakt, Normal oder Luftig |
+| Bibel und Regie | Leseansicht, Vorschau der nächsten Lesestelle, automatische Erkennung und Regiehinweise |
+| Uhr und Fortschritt | Stoppuhr, Uhrzeit oder Aus, Restzeit pro Abschnitt und Fortschrittsbalken |
+| Weitere Optionen | Notizboxen, zusammenhängende Karten, nächste Zeile, Kernaussagen und die vier Schutzbereiche der Sperre |
+
+Schrift, Farbschema, Zeilenabstand und Standard-Seitenumbruch speichert Stage Mode auf dem jeweiligen Gerät.
 
 **Gesperrt starten**, **Bildschirm wach halten** und **Warnung vor Ablauf** fehlen in den Sitzungsoptionen; du kannst sie zusätzlich pro Notiz setzen (siehe [YAML-Frontmatter](#yaml-frontmatter)). Ab Obsidian 1.13.0 nutzt Stage Mode die deklarative Einstellungs-API (durchsuchbar in den Obsidian-Einstellungen) und fällt für ältere Versionen auf die klassische Ansicht zurück. Die Sprache der Oberfläche folgt automatisch der Obsidian-Sprache (Deutsch bei `de*`, sonst Englisch).
 
@@ -137,6 +148,7 @@ Stage Mode zeigt immer die vollständige Notiz als Manuskript. Über die Glieder
 duration: 5
 stage:
   preview: true
+  sectionTime: true
   bibleZoom: true
   biblePreview: true
   autoBible: false
@@ -194,7 +206,7 @@ Stage Mode liest lokale Kapitelnotizen mit nummerierten Überschriften wie `####
 
 Die optionale Erkennung (`autoBible`, Standard aus) markiert Bibelstellen im Fließtext. Sie nutzt dieselben Buchnamen und Regeln wie Bible Study Companion, verlinkt die Stellen aber nicht und lädt keinen Bibeltext. Die Notiz bleibt unverändert.
 
-- **Einschalten:** dauerhaft unter **Einstellungen → Stage Mode → Bibel und Regie → Bibelstellen automatisch erkennen** (gilt ab dem nächsten Öffnen), für die laufende Sitzung unter **Aa → Optionen für diese Sitzung** (wirkt sofort) oder pro Notiz mit `autoBible: true` unter `stage:` im Frontmatter.
+- **Einschalten:** dauerhaft unter **Einstellungen → Stage Mode → Bibel und Regie → Bibelstellen automatisch erkennen** (gilt ab dem nächsten Öffnen), für die laufende Sitzung unter **Aa → Bibel und Regie** (wirkt sofort) oder pro Notiz mit `autoBible: true` unter `stage:` im Frontmatter.
 - **Schreibweise:** ausgeschriebene Buchnamen und die üblichen Abkürzungen aller 66 Bücher, z. B. `Psalm 37:10, 11`, `Ps 37:10`, `1Mo 49:33`, `5. Mose 6:5` oder `Lies Jesaja 41:10`. Zwischen Kapitel und Vers stehen `:`, `,` oder `.` (`1. Mose 49,14`).
 - **Bereiche und Listen:** Bereiche mit `-` oder `–`, aufeinanderfolgende Verse mit Komma (`Joh 3:16, 17`), auch über Kapitelgrenzen (`Psalm 77:20-78:1`) oder als Liste (`Psalm 37:10, 12, 14`). Folgestellen ohne Buchnamen wie `Jesaja 1:18; 38:17` werden einzeln markiert; bei Büchern mit nur einem Kapitel genügt der Vers (`Jud 5`).
 - Stage Mode prüft die **Kapitelzahl des Buches** und akzeptiert Versnummern von 1 bis 176. Angaben wie `Psalm 151:1`, Uhrzeiten (`14:30 Uhr`) und mehrdeutige Ausdrücke wie `am 9:15` oder `Mi 5, 6 Uhr` bleiben unmarkiert. Bei `3. Joh 14:27` gilt die `3.` als Listennummer und nur `Joh 14:27` wird markiert. Eine Stelle muss innerhalb einer Zeile stehen. Auch zerlegte Umlaute (macOS) werden erkannt.
@@ -225,9 +237,9 @@ In Stage Mode zeigt jede Notizbox ihren Inhalt als gerendertes Markdown (Absätz
 
 Während der Bearbeitung sind Seitenwechsel gesperrt. Pfeiltasten, Leertaste und Eingabe bearbeiten den Text. Mit <kbd>Esc</kbd> oder **Fertig** schließt du das Popup. Notizboxen bleiben auch bei aktiver Sperre beschreibbar. Boxen aus eingebetteten Dateien bleiben schreibgeschützt.
 
-Nach einer kurzen Schreibpause speichert Stage Mode den Inhalt der bearbeiteten Box. Hat sich dieselbe Box inzwischen an anderer Stelle geändert oder fehlt sie, warnt Stage Mode und behält deinen Entwurf in der Sitzung. Beim Beenden kannst du ihn mit **Text kopieren** sichern. **Trotzdem beenden** verwirft die ungespeicherten Änderungen.
+Ein **Punkt an der Seitenzahl** zeigt an, dass noch Änderungen ausstehen. Nach einer kurzen Schreibpause speichert Stage Mode den Inhalt der bearbeiteten Box. Sobald alle Eingaben gespeichert sind, verschwindet der Punkt. Hat sich dieselbe Box inzwischen an anderer Stelle geändert oder fehlt sie, warnt Stage Mode und behält deinen Entwurf in der Sitzung. Beim Beenden kannst du ihn mit **Text kopieren** sichern. **Trotzdem beenden** verwirft die ungespeicherten Änderungen.
 
-Unter **Aa → Optionen für diese Sitzung** kannst du **Notizboxen** abschalten. Die Kästen erscheinen dann als normale Callouts. Bereits eingegebene Änderungen werden noch gespeichert. Falls das fehlschlägt, bleibt die Warnung beim Beenden aktiv.
+Unter **Aa → Weitere Optionen** kannst du **Notizboxen** abschalten. Die Kästen erscheinen dann als normale Callouts. Bereits eingegebene Änderungen werden noch gespeichert. Falls das fehlschlägt, bleibt die Warnung beim Beenden aktiv.
 
 Die ID darf Buchstaben, Ziffern, `-` und `_` enthalten und wird ohne Beachtung der Groß-/Kleinschreibung verglichen. Ein optionales `+` oder `-` direkt nach der schließenden Klammer (Obsidian-Faltsyntax, z. B. `> [!notiz-ideen]+`) gehört nicht zur ID. Ohne Titel heißt die Box „Notizen“. Notizboxen in Codeblöcken oder `%%`-Kommentaren werden nicht als Eingabefelder erkannt. Das Leeren einer Box entfernt ihren Text beim Speichern aus der Notiz. Beim Beenden, Deaktivieren oder Neuladen versucht Stage Mode, ausstehende Änderungen zu speichern; schließt du das Obsidian-Fenster direkt, ist das Speichern nicht garantiert.
 
@@ -269,6 +281,7 @@ stage:
 | --- | --- | --- |
 | `clock` | `timer` | Uhr: `timer` (Stoppuhr), `time` (aktuelle Uhrzeit) oder `off` (aus). `true`/`false` gelten weiterhin als `timer`/`off`. |
 | `warning` | `120` | Vorwarnzeit in Sekunden; `0` schaltet sie ab. Gültig sind Zahlen ab `0`. |
+| `sectionTime` | `false` | Restzeit für Abschnitte mit einer Zeitangabe am Ende der `##`-Überschrift |
 | `progress` | `true` | Fortschrittsbalken am unteren Rand. |
 | `preview` | `false` | Vorschau **Nächste Zeile** am unteren Rand. |
 | `bibleZoom` | `true` | Leseansicht per Tippen auf den Titel einer Bibelstelle öffnen. |
@@ -332,6 +345,8 @@ Unter **Aa → Seitenumbruch** wählst du den Standard für dein Gerät. Mit der
 
 Automatische Umbrüche (Hybrid und Auto) setzen am Blockrand an: Passt der nächste Block nicht mehr auf die Seite, wandert er auf die nächste Seite; Überschriften am Seitenende wandern mit ihrem folgenden Inhalt mit. Ist ein einzelner Block höher als die Seite, bekommt er eine eigene scrollbare Seite. Mit **Zusammenhängende Karten** (`smart`, Standard an) bleiben kurze Listen und alleinstehende Regie- oder `Lies …`-Hinweise bei automatischen Umbrüchen möglichst mit dem folgenden Inhalt zusammen; ohne `smart` können Listen zwischen Punkten geteilt werden. Notizboxen werden nicht mit folgendem Inhalt mitgezogen: Sie bleiben auf der Seite, solange sie selbst hineinpassen, und wandern nur auf die nächste Seite, wenn sie dort nicht mehr vollständig Platz haben. `smart` wirkt nur in Hybrid und Auto.
 
+Im Smart-Modus verteilt Stage Mode einzelne kurze Schlussabsätze und die letzten Punkte langer Listen bei Bedarf auf die beiden letzten Seiten des Abschnitts. Mindestens die Hälfte der vorletzten Seite bleibt dabei gefüllt. Eine Zwischenüberschrift mit sehr kurzem Einstieg wandert möglichst zum ersten längeren Absatz. Feste Umbrüche bleiben erhalten.
+
 Mit `<!-- page -->` erzwingst du in jedem Modus einen Seitenwechsel. In Codeblöcken, Inline-Code und `%%`-Kommentaren werden `<!-- page -->` und im Modus `---` auch `---` nicht als Umbruch erkannt.
 
 Änderungen an Fenstergröße, Schriftgröße, Thema oder Modus berechnen die Seiten neu; die aktuelle Position bleibt möglichst erhalten.
@@ -339,6 +354,10 @@ Mit `<!-- page -->` erzwingst du in jedem Modus einen Seitenwechsel. In Codeblö
 Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schließen. Beim nächsten Öffnen gilt wieder der Wert aus der Notiz; der Gerätestandard bleibt erhalten.
 
 ### Timer und Wiederaufnahme
+
+**Restzeit pro Abschnitt** ist standardmäßig aus. Aktiviere sie unter **Aa → Uhr und Fortschritt**, in den Plugin-Einstellungen oder mit `stage.sectionTime` im Frontmatter. Schreibe die Dauer ans Ende einer Überschrift, etwa `## Einstieg (2 Min.)` oder `## Anwendung (2,5 Minuten)`. Im Modus **Stoppuhr** erscheint unter der Gesamtzeit ein zweiter Wert. Ohne Dauerangabe entfällt diese Zeile.
+
+Die Abschnittszeit läuft mit der Hauptuhr. Sie pausiert beim Wechsel in einen anderen Abschnitt und setzt beim Zurückblättern am vorherigen Stand fort. Nach Ablauf zeigt ein Minuszeichen die Überziehung. Langes Drücken auf die Uhr setzt alle Zeiten zurück. Für eine eindeutige Zuordnung empfehlen sich **Hybrid** und **H2**. Bei mehreren Abschnitten auf einer scrollbaren Seite gilt die letzte Überschrift im oberen Viertel der Ansicht.
 
 - **Uhr-Modus:** Unter **Zeit und Gliederung → Uhr** (bzw. in den Sitzungsoptionen) wählst du **Stoppuhr**, **Uhrzeit** oder **Aus**. Im Modus **Uhrzeit** zeigt die Uhr die aktuelle Ortszeit (24-Stunden-Format `HH:MM`) und reagiert nicht auf Tippen oder langes Drücken; `duration`, `warning` und der Schutz für das Zurücksetzen spielen dort keine Rolle. Ausgeblendet ist die Uhr nur im Modus **Aus**; in der Bibel-Leseansicht bleibt sie sichtbar.
 - Ohne `duration` zählt die Stoppuhr aufwärts. Mit `duration: 0` zählt sie ebenfalls aufwärts. Positive Werte (auch gebrochen wie `2.5`) geben die Vortragsdauer in Minuten an.

@@ -2,17 +2,46 @@ import { Component, setIcon } from 'obsidian';
 import { messages } from './i18n';
 import type { ClockMode } from './options';
 
-export interface TimerState { elapsed: number; running: boolean }
+export interface TimerState {
+  elapsed: number;
+  running: boolean;
+  spent?: Map<string, number>;
+}
 
-export function timer(component: Component, pill: HTMLElement, initialSeconds: number, saved: TimerState | undefined, locked: () => boolean, tick: (ms: number) => void, warning: number, initialMode: ClockMode = 'timer') {
+export interface TimedSection { key: string; seconds: number }
+
+export function timedSection(key: string, heading: string): TimedSection | undefined {
+  const match = /\(\s*(\d+(?:[.,]\d+)?)\s*min(?:ute[ns]?)?\.?\s*\)\s*$/i.exec(heading);
+  if (!match) return;
+  const seconds = Math.round(Number(match[1].replace(',', '.')) * 60);
+  if (Number.isSafeInteger(seconds) && seconds > 0) return { key, seconds };
+}
+
+export function timer(component: Component, pill: HTMLElement, initialSeconds: number, saved: TimerState | undefined, locked: () => boolean, showSection: () => boolean, warning: number, initialMode: ClockMode = 'timer') {
   const win = pill.ownerDocument.defaultView ?? window;
-  let total = initialSeconds;
+  const total = initialSeconds;
   let mode: ClockMode = initialMode;
   let nextTick = 0;
   let elapsed = saved?.elapsed ?? 0;
   let started = saved?.running ? Date.now() : 0;
   const elapsedMs = () => elapsed + (started ? Math.max(0, Date.now() - started) : 0);
   const pad = (n: number) => String(n).padStart(2, '0');
+  const format = (seconds: number) => {
+    const abs = Math.abs(seconds);
+    return (seconds < 0 ? '-' : '') + pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
+  };
+  // Section time is a portion of the main timer. A pause or a closed session
+  // therefore consumes no time, and returning to a section restores its balance.
+  const spent = new Map(saved?.spent);
+  let current: TimedSection | undefined;
+  let entered = elapsed;
+  const used = (ms: number) => current ? (spent.get(current.key) ?? 0) + Math.max(0, ms - entered) : 0;
+  function resetTimer(run = false) {
+    entered = elapsed = 0;
+    spent.clear();
+    started = run ? Date.now() : 0;
+    paint();
+  }
   const icon = pill.createSpan();
   icon.setAttribute('aria-hidden', 'true');
   const digits = pill.createSpan();
@@ -23,12 +52,14 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
   labelSpan.id = 'sm-clock-label';
   pill.setAttribute('aria-labelledby', labelSpan.id);
   pill.removeAttribute('aria-label');
+  const section = pill.createSpan({ cls: 'sm-section-time', attr: { 'aria-hidden': 'true' } });
   let iconName: string | undefined;
   function paint() {
     const ms = elapsedMs();
     win.clearTimeout(nextTick);
     nextTick = 0;
     pill.classList.toggle('is-time', mode === 'time');
+    section.hidden = !current || mode !== 'timer' || !showSection();
     if (mode === 'off') {
       pill.classList.remove('is-warning', 'is-overtime');
       return;
@@ -48,12 +79,20 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
       if (labelSpan.textContent !== label) labelSpan.textContent = label;
       return;
     }
-    tick(ms);
-    if (started) nextTick = win.setTimeout(paint, Math.max(50, 1000 - ms % 1000));
+    const t = messages();
+    let delay = 1000 - ms % 1000;
+    if (current && !section.hidden) {
+      const elapsedHere = used(ms);
+      delay = Math.min(delay, 1000 - elapsedHere % 1000);
+      const remaining = current.seconds - Math.floor(elapsedHere / 1000);
+      const text = t.section + ' ' + format(remaining);
+      section.classList.toggle('is-over', remaining <= 0);
+      if (section.textContent !== text) section.textContent = text;
+    }
+    if (started) nextTick = win.setTimeout(paint, Math.max(50, delay));
     const seconds = Math.floor(ms / 1000);
     const countdown = total > 0;
     const time = countdown ? total - seconds : seconds;
-    const abs = Math.abs(time);
     pill.classList.toggle('is-warning', countdown && time <= warning && time > 0);
     pill.classList.toggle('is-overtime', countdown && time <= 0);
     const nextIcon = started ? 'pause' : 'play';
@@ -61,12 +100,10 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
       iconName = nextIcon;
       setIcon(icon, nextIcon);
     }
-    const display = (time < 0 ? '-' : '') +
-      pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
+    const display = format(time);
     if (digits.textContent !== display) digits.textContent = display;
-    const t = messages();
     const label = display + (started ? t.clockPause : t.clockStart)
-      + (locked() ? '' : t.clockResetHint);
+      + (section.hidden ? '' : ' · ' + section.textContent) + (locked() ? '' : t.clockResetHint);
     if (labelSpan.textContent !== label) labelSpan.textContent = label;
   }
   let hold = 0, reset = false;
@@ -81,8 +118,7 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     hold = win.setTimeout(() => {
       reset = true;
       if (mode !== 'timer' || locked()) return;
-      started = elapsed = 0;
-      paint();
+      resetTimer();
     }, 800);
   });
   component.registerDomEvent(pill, 'pointerup', cancelHold);
@@ -110,9 +146,21 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
   paint();
   component.register(() => win.clearTimeout(nextTick));
   return {
-    read: (): TimerState => ({ elapsed: elapsedMs(), running: !!started }),
-    duration: (seconds: number) => { total = seconds; paint(); },
-    reset: (run = false) => { elapsed = 0; started = run ? Date.now() : 0; paint(); },
+    read: (): TimerState => {
+      const ms = elapsedMs();
+      const snapshot = new Map(spent);
+      if (current) snapshot.set(current.key, used(ms));
+      return { elapsed: ms, running: !!started, spent: snapshot };
+    },
+    setSection: (next?: TimedSection) => {
+      if (current?.key === next?.key && current?.seconds === next?.seconds) return;
+      const ms = elapsedMs();
+      if (current) spent.set(current.key, used(ms));
+      current = next;
+      entered = ms;
+      paint();
+    },
+    reset: resetTimer,
     stop: () => { elapsed = elapsedMs(); started = 0; paint(); return elapsed; },
     refresh: () => { paint(); },
     setMode: (next: ClockMode) => {

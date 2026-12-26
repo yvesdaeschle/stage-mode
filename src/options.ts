@@ -19,6 +19,7 @@ export const keys = [
   'preview',
   'progress',
   'clock',
+  'sectionTime',
   'highlight',
   'awake',
   'appearance',
@@ -43,6 +44,7 @@ export function switchLabel(key: SwitchKey): [string, string] {
     case 'smart': return [t.swSmartName, t.swSmartDesc];
     case 'preview': return [t.swPreviewName, t.swPreviewDesc];
     case 'progress': return [t.swProgressName, t.swProgressDesc];
+    case 'sectionTime': return [t.swSectionTimeName, t.swSectionTimeDesc];
     case 'clock': return [t.swClockName, t.swClockDesc];
     case 'highlight': return [t.swHighlightName, t.swHighlightDesc];
     case 'awake': return [t.swAwakeName, t.swAwakeDesc];
@@ -66,6 +68,7 @@ export const defaults: Options = {
   autoBible: false,
   progress: true,
   clock: 'timer',
+  sectionTime: false,
   highlight: true,
   links: true,
   reset: true,
@@ -171,6 +174,7 @@ export class StageSettings extends PluginSettingTab {
               options: clockLabels(),
             },
           },
+          toggle('sectionTime'),
           {
             name: t.warningName,
             desc: t.warningDesc,
@@ -239,6 +243,7 @@ export class StageSettings extends PluginSettingTab {
         this.prefs.clock = value as ClockMode;
         await this.save();
       }));
+    toggles('sectionTime');
     new Setting(this.containerEl).setName(t.warningName).setDesc(t.warningDesc).addText(input => {
       input.setValue(String(this.prefs.warning));
       input.inputEl.type = 'number';
