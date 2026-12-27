@@ -95,9 +95,9 @@ Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizb
 ## Einen Vortrag starten
 
 1. Öffne eine Markdown-Notiz und starte Stage Mode über **Stage Mode: Öffnen** (engl. **Stage Mode: Open**) in der Befehlspalette oder über das Präsentationssymbol in der Seitenleiste. Ohne geöffnete Markdown-Notiz erscheint ein Hinweis. Auf dem Handy öffnet Stage Mode die Notiz in einem bildschirmfüllenden Modal.
-2. Im **Aa-Menü** erreichst du Schriftgröße (10–52 px in Zweierschritten), Thema, Seitenumbruch und Sperre direkt. Unter **Schrift und Zeilenabstand** wählst du die Schriftart und den Zeilenabstand. Die Seiten passen sich an Fenstergröße und Drehung an.
-3. Tippe auf die Uhr oben in der Mitte, sobald dein Vortrag beginnt. Ein weiterer Tipp pausiert sie. Unter **Aa → Uhr und Fortschritt** kannst du dir die aktuelle Uhrzeit anzeigen lassen, die Uhr ausblenden oder die Restzeit für einzelne Abschnitte aktivieren.
-4. Zum Beenden drückst du zweimal <kbd>Esc</kbd> innerhalb von drei Sekunden. Auf dem Touchscreen tippst du in die Mitte, dann auf **Beenden** und **Beenden?**. Bei großen Bildern oder Callouts erreichst du **Beenden …** auch über die Seitenzahl oben rechts.
+2. Unter **Einstellungen → Stage Mode → Darstellung** wählst du Schriftart, Zeilenabstand und Seitenumbruch. Im **Aa-Menü** unten links kannst du beim Vortrag die Schriftgröße (10–52 px in Zweierschritten), das Thema und die Sperre schnell anpassen.
+3. Tippe auf die Uhr, sobald dein Vortrag beginnt. Ein weiterer Tipp pausiert sie. Unter **Einstellungen → Stage Mode → Zeit und Gliederung → Position der Uhr** wählst du **Links**, **Mittig** oder **Rechts**. Unter **Aa → Uhr und Fortschritt** wechselst du den Uhrmodus oder aktivierst die Restzeit für einzelne Abschnitte.
+4. Zum Beenden drückst du zweimal <kbd>Esc</kbd> innerhalb von drei Sekunden. Auf dem Touchscreen tippst du in die Mitte, dann auf **Beenden** und **Beenden?**. **Beenden …** erreichst du auch über die Seitenzahl unten rechts.
 
 > [!TIP]
 > **Funktionstest:** [`examples/stage-mode-feature-test.md`](examples/stage-mode-feature-test.md) führt Seite für Seite durch sämtliche Funktionen — ideal nach einem Update oder zum Kennenlernen.
@@ -109,19 +109,19 @@ Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizb
 | Weiter | <kbd>→</kbd>, <kbd>Bild ↓</kbd> (`PageDown`) oder <kbd>Leertaste</kbd> | Rechts tippen oder nach links wischen |
 | Zurück | <kbd>←</kbd>, <kbd>Bild ↑</kbd> (`PageUp`) oder <kbd>Umschalt</kbd> + <kbd>Leertaste</kbd> | Links tippen oder nach rechts wischen |
 | Zum Anfang oder Ende | <kbd>Pos1</kbd> (`Home`) oder <kbd>Ende</kbd> (`End`) | Erste oder letzte Seite in der Gliederung wählen |
-| Gliederung öffnen | Seitenzahl mit <kbd>Tab</kbd> fokussieren und <kbd>Enter</kbd> drücken | Oben rechts auf die Seitenzahl tippen |
+| Gliederung öffnen | Seitenzahl mit <kbd>Tab</kbd> fokussieren und <kbd>Enter</kbd> drücken | Unten rechts auf die Seitenzahl tippen |
 | Direkt zu einer Seite | Auf der Seitenzahl <kbd>Umschalt</kbd> + <kbd>Enter</kbd> drücken, Nummer eingeben und mit <kbd>Enter</kbd> bestätigen | Seitenzahl 0,6 Sekunden gedrückt halten, Nummer eingeben und **Los** antippen |
 | Vorherige / nächste Seite | | Schaltflächen `‹` / `›` an den Rändern (an Anfang und Ende deaktiviert) |
 | Bibel-Leseansicht öffnen / schließen | Titel mit <kbd>Tab</kbd> fokussieren, <kbd>Enter</kbd> zum Öffnen; <kbd>Enter</kbd> oder <kbd>Esc</kbd> zum Schließen | Titelzeile antippen / in die Leseansicht tippen |
 | Menü oder Gliederung schließen | <kbd>Esc</kbd> | Außerhalb des Menüs tippen |
 
-Die äußeren 20 % des Lesebereichs dienen zum Blättern; Links (auch unaufgelöste), Kontrollkästchen, Callouts und Medien haben Vorrang. Ein Tipp in die Mitte blendet die Leiste mit **Gliederung** und **Beenden** ein oder aus. Beim Start bleibt sie etwa vier Sekunden lang sichtbar.
+Die äußeren 20 % des Lesebereichs dienen zum Blättern. Links (auch unaufgelöste), Kontrollkästchen, Callouts und Medien haben Vorrang. Ein Tipp in die Mitte blendet **Beenden** am unteren Rand ein oder aus. Beim Start bleibt die Schaltfläche etwa vier Sekunden lang sichtbar.
 
 Reicht eine Seite nicht für den gesamten Text, bleibt sie scrollbar. **Weiter** scrollt zuerst um etwa 85 % der sichtbaren Höhe und wechselt erst am Seitenende zur nächsten Seite; **Zurück** arbeitet entsprechend in Gegenrichtung.
 
 Mit <kbd>Tab</kbd> fokussierst du eine Schaltfläche, die <kbd>Leertaste</kbd> löst sie aus. Zum Blättern bleiben die Pfeiltasten verfügbar.
 
-Das Beenden ist zweistufig: Einmal <kbd>Esc</kbd> oder **Beenden** bereitet es vor (**Beenden?**, drei Sekunden gültig) und blendet die Leiste mit **Gliederung** und **Beenden** ein. Ein zweites <kbd>Esc</kbd> innerhalb dieser Zeit beendet Stage Mode; ohne zweiten Schritt wird die Anfrage verworfen. **Beenden …** am Ende der Gliederung funktioniert genauso. Änderungen in Notizboxen werden beim Beenden gespeichert.
+Das Beenden ist zweistufig. Einmal <kbd>Esc</kbd> oder **Beenden** bereitet es vor und zeigt **Beenden?** für drei Sekunden an. Ein zweites <kbd>Esc</kbd> innerhalb dieser Zeit beendet Stage Mode. **Beenden …** am Ende der Gliederung funktioniert genauso. Änderungen in Notizboxen werden beim Beenden gespeichert.
 
 ## Manuskript und Optionen
 
@@ -129,13 +129,14 @@ Unter **Einstellungen → Stage Mode** legst du die Standardwerte für deinen Va
 
 | Bereich | Einstellungen |
 | --- | --- |
-| Direkt im Aa-Menü | Schriftgröße, Thema (Papier, Gelb, Hell, Dunkel), Seitenumbruch und Sperre |
-| Schrift und Zeilenabstand | Sans, Offen, Serif oder Theme (Obsidian-Schrift) und Kompakt, Normal oder Luftig |
+| Plugin-Einstellungen → Darstellung | Schriftart, Zeilenabstand und Standard-Seitenumbruch |
+| Plugin-Einstellungen → Zeit und Gliederung | Position der Uhr (links, mittig oder rechts) und Vorwarnung |
+| Direkt im Aa-Menü | Schriftgröße, Thema (Papier, Gelb, Hell, Dunkel) und Sperre |
 | Bibel und Regie | Leseansicht, Vorschau der nächsten Lesestelle, automatische Erkennung und Regiehinweise |
 | Uhr und Fortschritt | Stoppuhr, Uhrzeit oder Aus, Restzeit pro Abschnitt und Fortschrittsbalken |
 | Weitere Optionen | Notizboxen, zusammenhängende Karten, nächste Zeile, Kernaussagen und die vier Schutzbereiche der Sperre |
 
-Schrift, Farbschema, Zeilenabstand und Standard-Seitenumbruch speichert Stage Mode auf dem jeweiligen Gerät.
+Schrift, Farbschema, Zeilenabstand, Standard-Seitenumbruch und Position der Uhr speichert Stage Mode auf dem jeweiligen Gerät.
 
 **Gesperrt starten**, **Bildschirm wach halten** und **Warnung vor Ablauf** fehlen in den Sitzungsoptionen; du kannst sie zusätzlich pro Notiz setzen (siehe [YAML-Frontmatter](#yaml-frontmatter)). Ab Obsidian 1.13.0 nutzt Stage Mode die deklarative Einstellungs-API (durchsuchbar in den Obsidian-Einstellungen) und fällt für ältere Versionen auf die klassische Ansicht zurück. Die Sprache der Oberfläche folgt automatisch der Obsidian-Sprache (Deutsch bei `de*`, sonst Englisch).
 
@@ -219,7 +220,7 @@ Die optionale Erkennung (`autoBible`, Standard aus) markiert Bibelstellen im Fli
 
 ### Sperre
 
-**Aa → Sperren** schützt standardmäßig Einstellungen, Links, das Zurücksetzen der Uhr und das Beenden. Blättern, Gliederung und Start/Pause bleiben verfügbar. Zum Entsperren tippst du oben links auf das Schloss; ist die Darstellung nicht geschützt, findest du **Entsperren** im Aa-Menü.
+**Aa → Sperren** schützt standardmäßig Einstellungen, Links, das Zurücksetzen der Uhr und das Beenden. Blättern, Gliederung und Start/Pause bleiben verfügbar. Zum Entsperren tippst du unten links auf das Schloss. Ist die Darstellung nicht geschützt, findest du **Entsperren** im Aa-Menü.
 
 Die vier Schutzbereiche (Darstellung, Links, Zurücksetzen der Uhr und Beenden) lassen sich einzeln schalten: in den Plugin-Einstellungen, im Frontmatter und in den Sitzungsoptionen. Ohne Schutz bleibt die jeweilige Funktion trotz Sperre verfügbar. Fußnotensprünge innerhalb des Manuskripts funktionieren auch bei aktivem Link-Schutz.
 
@@ -332,7 +333,7 @@ Der Countdown startet nach einem Tipp auf die Uhr bei 15 Minuten. Der Titel blei
 
 ### Seitenumbrüche
 
-Unter **Aa → Seitenumbruch** wählst du den Standard für dein Gerät. Mit der Eigenschaft `breaks` legst du ihn für eine einzelne Notiz fest. Ungültige Werte fallen auf den Gerätestandard zurück.
+Unter **Einstellungen → Stage Mode → Darstellung → Seitenumbruch** wählst du den Standard für dein Gerät. Mit der Eigenschaft `breaks` legst du ihn für eine einzelne Notiz fest. Ungültige Werte fallen auf den Gerätestandard zurück.
 
 | Menü | Wert für `breaks` | Wann beginnt eine neue Seite? |
 | --- | --- | --- |

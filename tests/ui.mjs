@@ -49,7 +49,7 @@ function setup() {
     open(){window.modal=this;this.onOpen()}
     close(){this.containerEl.remove()}
   }
-  window.require = () => ({Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{},Notice:class{},
+  window.require = () => ({Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{containerEl=document.createElement('div')},Notice:class{},
     getLanguage:()=>window.obsidianLang,
     Scope:class{constructor(){this.callbacks=[]}register(a,b,f){this.callbacks.push(f)}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
     MarkdownRenderer:{render:(_,__,el)=>{
@@ -154,7 +154,7 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await hiddenNav(),0);
     const click = selector => page.locator(selector).first().evaluate(b=>b.click());
     const label = name => page.getByText(name,{exact:true}).first().evaluate(b=>b.click());
-    const menu = () => click('header button');
+    const menu = () => click('.sm-aa');
     for (const name of ['menu','drawer']) {
       await page.evaluate(name=>{
         const s=plugin.stage;
@@ -184,9 +184,9 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-clock').evaluate(el=>el.children[1].textContent),'00:00');
     assert.equal(await page.locator('.sm-clock').getAttribute('aria-label'),null);
     assert.equal(await page.locator('.sm-clock').getAttribute('title'),null);
-    assert.equal(await page.locator('header button').first().getAttribute('aria-label'),null);
+    assert.equal(await page.locator('.sm-aa').getAttribute('aria-label'),null);
     page.setDefaultTimeout(4000);
-    await page.locator('header button').first().tap();
+    await page.locator('.sm-aa').tap();
     await page.getByText('Gelb',{exact:true}).tap();
     assert.equal(await page.locator('.stage-mode-overlay').getAttribute('data-paper'),'Gelb');
     for (const [w,h] of sizes.flatMap(([w,h])=>w>1100?[[w,h]]:[[w,h],[h,w]])) {
@@ -200,7 +200,7 @@ for(const engine of [webkit,chromium]) {
       });
       const problems=await page.evaluate(()=>{
         const bad=[];
-        for(const el of document.querySelectorAll('header,.sm-frame,.sm-menu,.sm-menu button,.sm-status,.stage-mode-content,.sm-zen')) {
+        for(const el of document.querySelectorAll('header,.sm-controls,.sm-frame,.sm-menu,.sm-menu button,.sm-status,.stage-mode-content,.sm-zen')) {
           if (!el.offsetWidth) continue;
           const box=el.getBoundingClientRect();
           if(el.scrollWidth>el.clientWidth+2 || (!el.closest('.sm-menu button') && (box.left<-.5||box.right>innerWidth+.5||box.bottom>innerHeight+.5))) bad.push([el.className,el.scrollWidth,el.clientWidth,box.bottom]);
@@ -222,7 +222,7 @@ for(const engine of [webkit,chromium]) {
       style.textContent='.stage-mode-content .callout,.stage-mode-content blockquote{position:relative;z-index:2}';
       document.head.append(style);
       s.manuscript.layout();if(s.menu.hidden)s.panel(s.menu);
-      const menu=s.menu.getBoundingClientRect(), callout=document.querySelector('.callout').getBoundingClientRect();
+      const menu=s.menu.getBoundingClientRect(), callout=s.manuscript.content.getBoundingClientRect();
       const left=Math.max(menu.left,callout.left), right=Math.min(menu.right,callout.right);
       const top=Math.max(menu.top,callout.top), bottom=Math.min(menu.bottom,callout.bottom);
       const hit=(right>left&&bottom>top)&&document.elementFromPoint((left+right)/2,(top+bottom)/2);
@@ -235,7 +235,7 @@ for(const engine of [webkit,chromium]) {
     assert.equal(stacking.hitMenu,true);
     if(process.env.SHOTS)await page.screenshot({path:'/tmp/menu-'+engine.name()+'.png'});
     assert.deepEqual(await page.locator('.sm-menu summary').allTextContents(),
-      ['Schrift und Zeilenabstand','Bibel und Regie','Uhr und Fortschritt','Weitere Optionen']);
+      ['Bibel und Regie','Uhr und Fortschritt','Weitere Optionen']);
     assert.equal(await page.locator('.sm-menu details[open]').count(),0);
     await page.getByText('Bibel und Regie',{exact:true}).tap();
     await page.getByText('Bibelstellen automatisch erkennen',{exact:true}).tap(); await check();
@@ -306,7 +306,7 @@ for(const engine of [webkit,chromium]) {
         s.zen.hidden=false;
         const measure=()=>{
           const zen=s.zen.getBoundingClientRect();
-          const btn=s.zen.children[1];
+          const btn=s.zen.querySelector('button');
           const label=btn.querySelector('.sm-exit-label');
           const icon=btn.firstElementChild.getBoundingClientRect();
           const range=document.createRange();
@@ -342,7 +342,7 @@ for(const engine of [webkit,chromium]) {
       assert.equal(exitCheck.reset.confirming,false,w+'x'+h+' cancel state');
     }
     await page.setViewportSize({width:390,height:844});
-    await page.locator('header button:last-child').tap();
+    await page.locator('.sm-counter').tap();
     await page.locator('.sm-exit').tap();
     await page.getByText('Beenden?',{exact:true}).tap();
     assert.equal(await page.locator('.stage-mode-overlay').count(),0);
@@ -722,7 +722,7 @@ for(const engine of [webkit,chromium]) {
     await input.fill('Lokal');
     await popup.locator('.sm-note-done').click();
     await page.waitForFunction(()=>plugin.stage.notes.get('id').conflict);
-    assert.equal(await page.locator('header .has-drafts').count(),1);
+    assert.equal(await page.locator('.sm-counter.has-drafts').count(),1);
     assert.equal(await page.locator('#sm-draft-status').textContent(),'Nicht gespeicherte Notizen');
     await menu();
     await label('Weitere Optionen');
@@ -779,10 +779,10 @@ for(const engine of [webkit,chromium]) {
     await menu();
     await label('Weitere Optionen');
     await label('Notizboxen');
-    assert.equal(await page.locator('header .has-drafts').count(),1);
+    assert.equal(await page.locator('.sm-counter.has-drafts').count(),1);
     await page.evaluate(()=>window.finishWrite());
     await check();
-    assert.equal(await page.locator('header .has-drafts').count(),0);
+    assert.equal(await page.locator('.sm-counter.has-drafts').count(),0);
     assert.deepEqual(await page.evaluate(()=>{
       const s=plugin.stage;
       plugin.app.vault.process=window.originalProcess;
@@ -916,7 +916,7 @@ for(const engine of [webkit,chromium]) {
     assert.equal(await page.locator('.sm-clock').evaluate(el=>el.children[1].textContent),'00:00');
     assert.equal(await page.locator('.sm-clock').getAttribute('aria-label'),null);
     assert.equal(await page.locator('.sm-clock').getAttribute('title'),null);
-    assert.equal(await page.locator('header button').first().getAttribute('aria-label'),null);
+    assert.equal(await page.locator('.sm-aa').getAttribute('aria-label'),null);
     await page.evaluate(()=>plugin.stage.panel());
     await page.locator('.sm-clock').tap();
     assert.equal(await page.evaluate(()=>plugin.stage.watch.read().running),true);
@@ -1016,14 +1016,14 @@ for(const engine of [webkit,chromium]) {
       await new Promise(r=>setTimeout(r,20));
       const dialog=document.querySelector('.sm-unsaved-dialog');
       const unsavedDialog=!!dialog && !!plugin.stage;
-      const dialogInert=s.frame.inert && s.header.inert;
+      const dialogInert=s.frame.inert && s.header.inert && s.aa.closest('footer').inert;
       const spaceOnDialogBtn=cb({key:' ',view:window});
       const dialogBtns=Array.from(dialog.querySelectorAll('button'));
       dialogBtns.at(-1).focus();
       dialogBtns.at(-1).dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));
       const dialogTabWrapped=document.activeElement===dialogBtns[0];
       s.editor.dismissUnsavedDialog();
-      const restoredInert=!s.frame.inert && !s.header.inert;
+      const restoredInert=!s.frame.inert && !s.header.inert && !s.aa.closest('footer').inert;
       // 9. Locked drawer exit label & immediate clock accessible label refresh
       s.lock(true);
       const lockedLabel=s.drawer.querySelector('.sm-exit')?.textContent;

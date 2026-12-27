@@ -1,5 +1,6 @@
 import { App, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingGroupItem } from 'obsidian';
 import { messages } from './i18n';
+import { deviceSettings, isDeviceSetting, preferences, setDevicePreference, type DeviceSetting } from './preferences';
 
 export const clockModes = ['off', 'timer', 'time'] as const;
 export type ClockMode = typeof clockModes[number];
@@ -112,12 +113,17 @@ export class StageSettings extends PluginSettingTab {
   }
 
   override getControlValue(key: string): unknown {
+    if (isDeviceSetting(key)) return preferences(this.settingsWindow)[key];
     if (key === 'warning') return this.prefs.warning;
     if ((keys as readonly string[]).includes(key)) return this.prefs[key as SwitchKey];
     return undefined;
   }
 
   override async setControlValue(key: string, value: unknown): Promise<void> {
+    if (isDeviceSetting(key)) {
+      setDevicePreference(this.settingsWindow, key, value);
+      return;
+    }
     if (key === 'clock') {
       if (typeof value === 'string' && (clockModes as readonly string[]).includes(value)) {
         this.prefs.clock = value as ClockMode;
@@ -145,6 +151,11 @@ export class StageSettings extends PluginSettingTab {
       return { name, desc, control: { type: 'toggle', key, defaultValue: defaults[key] } };
     };
     const [clockName, clockDesc] = switchLabel('clock');
+    const device = deviceSettings();
+    const dropdown = (key: DeviceSetting): SettingGroupItem => {
+      const { name, defaultValue, options } = device[key];
+      return { name, control: { type: 'dropdown', key, defaultValue, options } };
+    };
     return [
       {
         type: 'group',
@@ -152,6 +163,9 @@ export class StageSettings extends PluginSettingTab {
         heading: t.groupDisplay,
         items: [
           { id: 'intro', name: t.settingsIntro, desc: undefined, searchable: false },
+          dropdown('font'),
+          dropdown('space'),
+          dropdown('breaks'),
           toggle('smart'),
           toggle('preview'),
           toggle('progress'),
@@ -174,6 +188,7 @@ export class StageSettings extends PluginSettingTab {
               options: clockLabels(),
             },
           },
+          dropdown('clockPosition'),
           toggle('sectionTime'),
           {
             name: t.warningName,
@@ -214,6 +229,10 @@ export class StageSettings extends PluginSettingTab {
     ];
   }
 
+  private get settingsWindow(): Window {
+    return this.containerEl.ownerDocument.defaultView ?? window;
+  }
+
   /** Fallback for Obsidian versions prior to 1.13.0. */
   override display(): void {
     const t = messages();
@@ -233,7 +252,17 @@ export class StageSettings extends PluginSettingTab {
           }));
       }
     };
+    const device = deviceSettings();
+    const dropdown = (key: DeviceSetting) => {
+      const { name, options } = device[key];
+      new Setting(this.containerEl).setName(name).addDropdown(control =>
+        control.addOptions(options).setValue(preferences(this.settingsWindow)[key])
+          .onChange(value => setDevicePreference(this.settingsWindow, key, value)));
+    };
     heading(t.groupDisplay);
+    dropdown('font');
+    dropdown('space');
+    dropdown('breaks');
     toggles('smart', 'preview', 'progress', 'highlight', 'awake');
     heading(t.groupTime);
     const [clockName, clockDesc] = switchLabel('clock');
@@ -243,6 +272,7 @@ export class StageSettings extends PluginSettingTab {
         this.prefs.clock = value as ClockMode;
         await this.save();
       }));
+    dropdown('clockPosition');
     toggles('sectionTime');
     new Setting(this.containerEl).setName(t.warningName).setDesc(t.warningDesc).addText(input => {
       input.setValue(String(this.prefs.warning));

@@ -26,6 +26,7 @@ export class Stage extends Component {
   exiting = false;
   root!: HTMLElement;
   header!: HTMLElement;
+  private controls!: HTMLElement;
   aa!: HTMLButtonElement;
   clock!: HTMLButtonElement;
   counter!: HTMLButtonElement;
@@ -81,16 +82,19 @@ export class Stage extends Component {
       this.prior?.focus?.({ preventScroll: true });
     });
     this.header = this.root.createEl('header');
-    this.aa = button(this.header, 'Aa', () => this.locked && this.prefs.appearance ? this.lock(false) : this.panel(this.menu));
     this.clock = button(this.header, '', () => {});
-    this.counter = button(this.header, '…', () => this.panel(this.drawer));
-    this.draftStatus = this.root.createSpan({ cls: 'sm-sr-only', attr: { role: 'status', id: 'sm-draft-status' } });
-    this.counter.setAttribute('aria-describedby', this.draftStatus.id);
     this.frame = this.root.createDiv('sm-frame');
     this.prev = button(this.frame, '‹', () => this.manuscript.step(-1));
     this.next = button(this.frame, '›', () => this.manuscript.step(1));
-    this.zen = this.root.createDiv('sm-zen');
-    this.preview = this.root.createDiv('sm-preview');
+    this.controls = this.root.createEl('footer', { cls: 'sm-controls' });
+    this.aa = button(this.controls, 'Aa', () => this.locked && this.prefs.appearance ? this.lock(false) : this.panel(this.menu));
+    this.aa.addClass('sm-aa');
+    this.zen = this.controls.createDiv('sm-zen');
+    this.preview = this.controls.createDiv('sm-preview');
+    this.counter = button(this.controls, '…', () => this.panel(this.drawer));
+    this.counter.addClass('sm-counter');
+    this.draftStatus = this.root.createSpan({ cls: 'sm-sr-only', attr: { role: 'status', id: 'sm-draft-status' } });
+    this.counter.setAttribute('aria-describedby', this.draftStatus.id);
     this.progress = this.root.createDiv('sm-progress');
     this.menu = this.root.createDiv('sm-menu');
     this.drawer = this.root.createDiv('sm-drawer');
@@ -141,8 +145,9 @@ export class Stage extends Component {
       () => this.locked && this.prefs.reset, () => this.prefs.sectionTime && this.prefs.clock === 'timer',
       this.prefs.warning, this.prefs.clock);
     if (this.prefs.awake) keepAwake(this, this.doc);
-    button(this.zen, t.outline, () => this.panel(this.drawer));
     const exit = button(this.zen, '', () => this.requestExit());
+    const exitIcon = exit.createSpan({ attr: { 'aria-hidden': 'true' } });
+    setIcon(exitIcon, 'log-out');
     const exitLabel = exit.createSpan({ cls: 'sm-exit-label', text: t.exit });
     exitLabel.dataset.confirm = t.exitConfirm;
     this.cancelExit = () => {
@@ -157,7 +162,7 @@ export class Stage extends Component {
       if (this.manuscript.closeReader) return this.manuscript.closeReader();
       if (this.active) return this.panel();
       if (this.locked && this.prefs.exit) {
-        new Notice(this.prefs.appearance ? t.unlockTopLeft : t.unlockInMenu);
+        new Notice(this.prefs.appearance ? t.unlockBottomLeft : t.unlockInMenu);
         return;
       }
       if (this.confirmId && !this.zen.hidden) {
@@ -180,20 +185,12 @@ export class Stage extends Component {
       exitLabel.textContent = t.exitConfirm;
       this.confirmId = this.win.setTimeout(this.cancelExit, 3000);
     };
-    const icons = ['list', 'log-out'];
-    Array.from(this.zen.children).forEach((item, i) => {
-      const icon = this.doc.createElement('span');
-      icon.setAttribute('aria-hidden', 'true');
-      setIcon(icon, icons[i]);
-      item.prepend(icon);
-    });
     const toggleLock = () => { this.panel(); this.lock(!this.locked); };
-    const settings = setupMenu(this.root, this.menu, fm?.breaks, toggleLock, (mode, rerender, relayout) => {
-      this.manuscript.mode = mode;
-      if (rerender) void this.manuscript.render();
+    const settings = setupMenu(this.root, this.menu, fm?.breaks, toggleLock, () => {
       // Repeated A+/A− taps would each measure the whole manuscript; paginate once they settle.
-      else if (relayout) this.manuscript.reflow(150);
+      this.manuscript.reflow(150);
     });
+    this.header.dataset.clockPosition = settings.clockPosition;
     this.manuscript.mode = settings.mode;
     this.lockButton = settings.lockButton;
     this.tools();
@@ -275,10 +272,7 @@ export class Stage extends Component {
     const protectedMenu = on && this.prefs.appearance;
     this.aa.empty();
     if (protectedMenu) setIcon(this.aa, 'lock');
-    else {
-      this.aa.createSpan({ text: 'Aa' });
-      this.aa.createSpan({cls:'sm-caret'});
-    }
+    else this.aa.createSpan({ text: 'Aa', attr: { 'aria-hidden': 'true' } });
     // Hidden text names the button instead of an aria-label (hover tooltip).
     this.aa.createSpan({ cls: 'sm-sr-only',
       text: protectedMenu ? t.unlockTalk : t.displayAndTalk });
@@ -304,7 +298,7 @@ export class Stage extends Component {
 
   syncInert() {
     const blocked = !!(this.active || this.editor.editingNote || this.editor.unsavedDialog);
-    for (const el of [this.header, this.frame, this.zen]) el.inert = blocked;
+    for (const el of [this.header, this.frame, this.controls]) el.inert = blocked;
   }
 
   panel(target?: HTMLElement) {

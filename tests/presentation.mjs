@@ -26,7 +26,7 @@ export async function testPresentation(page, check) {
   await check();
   const remaining=page.locator('.sm-section-time');
   assert.equal(await remaining.isVisible(),false);
-  await page.locator('header button').first().tap();
+  await page.locator('.sm-aa').tap();
   await page.getByText('Uhr und Fortschritt',{exact:true}).tap();
   await page.getByText('Restzeit pro Abschnitt',{exact:true}).tap();
   assert.equal(await remaining.textContent(),'Abschnitt 02:00');
@@ -66,7 +66,7 @@ export async function testPresentation(page, check) {
   assert.equal(await remaining.textContent(),'Abschnitt 00:30');
   await page.evaluate(()=>{Date.now=window.originalNow;plugin.stage.lock(true)});
   // Long press can navigate while locked. The keyboard may resize the viewport.
-  const counter=page.locator('header button:last-child');
+  const counter=page.locator('.sm-counter');
   const box=await counter.boundingBox();
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
   await page.mouse.down();
@@ -180,4 +180,70 @@ export async function testPresentation(page, check) {
     if(process.env.LAYOUT_REPORT) console.log(label);
   }
   await page.evaluate(()=>plugin.close());
+
+  // Old device preferences should carry over when their controls move to the settings tab.
+  await page.evaluate(()=>{
+    localStorage.setItem('stage-mode-device-prefs',JSON.stringify({
+      size:24, font:'Serif', space:'Luftig', theme:'Dunkel', breaks:'hr'
+    }));
+    window.fixture='<h2>Einstieg (2 Min.)</h2><p>Manuskript</p>';
+    plugin.app.metadataCache.getFileCache=()=>({});
+    openStage();
+  });
+  await check();
+  assert.deepEqual(await page.evaluate(()=>{
+    const s=plugin.stage;
+    return [s.header.dataset.clockPosition,s.manuscript.mode,s.root.dataset.paper,
+      s.root.style.getPropertyValue('--sm-font'),s.root.style.getPropertyValue('--sm-leading'),
+      s.root.style.getPropertyValue('--sm-size')];
+  }),['center','hr','Dunkel','"New York", Georgia, serif','1.85','24px']);
+  await page.evaluate(async()=>{
+    plugin.close();
+    const settings=plugin.settings;
+    const defs=settings.getSettingDefinitions().flatMap(group=>group.items ?? []);
+    for (const [key,label,value] of [
+      ['font','Schriftart','Offen'],['space','Zeilenabstand','Kompakt'],
+      ['breaks','Seitenumbruch','auto'],['clockPosition','Position der Uhr','left'],
+    ]) {
+      const def=defs.find(item=>item.control?.key===key);
+      if (def?.name!==label || !Object.hasOwn(def.control.options,value)) throw Error('Missing setting: '+key);
+      await settings.setControlValue(key,value);
+      await settings.setControlValue(key,'invalid');
+      if (settings.getControlValue(key)!==value) throw Error('Invalid setting accepted: '+key);
+    }
+    plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'h2',stage:{sectionTime:true}}});
+  });
+  for (const position of ['left','center','right']) {
+    await page.evaluate(async position=>{
+      await plugin.settings.setControlValue('clockPosition',position);
+      openStage();
+    },position);
+    await check();
+    for (const [width,height] of [[320,568],[844,390],[768,1024]]) {
+      await page.setViewportSize({width,height});
+      const result=await page.evaluate(position=>{
+        const s=plugin.stage;
+        const {left,right,top,bottom}=s.clock.getBoundingClientRect();
+        const header=s.header.getBoundingClientRect();
+        const style=getComputedStyle(s.header);
+        const start=header.left+parseFloat(style.paddingLeft);
+        const end=header.right-parseFloat(style.paddingRight);
+        const error=position==='left'?left-start:position==='right'?end-right:(left+right-start-end)/2;
+        return {
+          error, inside:top>=header.top && bottom<=header.bottom,
+          clockOnly:s.header.querySelectorAll('button').length===1,
+          controlsBelow:s.aa.getBoundingClientRect().top>=s.manuscript.content.getBoundingClientRect().bottom
+            && s.counter.getBoundingClientRect().top>=s.manuscript.content.getBoundingClientRect().bottom,
+          mode:s.manuscript.mode, leading:s.root.style.getPropertyValue('--sm-leading')
+        };
+      },position);
+      const label=width+'x'+height+' '+position;
+      assert.ok(Math.abs(result.error)<1,label);
+      assert.ok(result.inside && result.clockOnly && result.controlsBelow,label);
+      assert.equal(result.mode,'h2',label);
+      assert.equal(result.leading,'1.4',label);
+    }
+    await page.evaluate(()=>plugin.close());
+  }
+  assert.equal(await page.evaluate(()=>plugin.settings.getControlValue('breaks')),'auto');
 }

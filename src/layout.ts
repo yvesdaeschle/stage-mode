@@ -216,7 +216,6 @@ export class Manuscript {
     this.stage.progress.hidden = !this.stage.prefs.progress;
     this.stage.applyClock();
     this.stage.preview.hidden = !this.stage.prefs.preview && !(this.stage.prefs.biblePreview && el.querySelector('.sm-reading'));
-    this.stage.root.classList.toggle('sm-has-preview', !this.stage.preview.hidden);
     this.pages = paginate(measure(this.groups, this.stage.prefs.smart), this.mode, el.clientHeight);
     const all = this.pages.flat();
     const anchor = (old && all.find(b => b.el === old.el)) ?? all.find(b => b.key === key);

@@ -27,7 +27,7 @@ Unter der Gesamtzeit steht zunächst **Abschnitt 00:30**. Blättere bei laufende
 
 **Tastatur / Presenter:** `→`, `Bild ↓`, `Leertaste` = weiter · `←`, `Bild ↑`, `Umschalt+Leertaste` = zurück · `Pos1` / `Ende` = erste / letzte Seite. Einmal `Esc` öffnet die Beenden-Leiste (oder schließt ein Menü), zweimal `Esc` innerhalb von 3 Sekunden beendet Stage Mode. Mit `Tab` fokussierte Schaltflächen aktiviert die `Leertaste` — zum Blättern weiterhin die Pfeiltasten nutzen.
 
-**Touch / Maus:** Tippe auf die äußeren 20 % links/rechts zum Blättern, wische zum Seitenwechsel, tippe in die Mitte, um die Leiste **Gliederung / Beenden** ein- oder auszublenden (sie erscheint auch ~4 Sekunden beim Start). Links, Kontrollkästchen, Callouts und Medien haben Vorrang vor dem Antippen zum Blättern (getestet in Abschnitt 8). Die ‹/›-Schaltflächen an den Rändern blättern ebenfalls (an Anfang und Ende sind sie deaktiviert). Auf dem Handy läuft Stage Mode im Vollbild ohne Obsidians untere Navigation. Die dünne Leiste am unteren Rand zeigt den Seitenfortschritt.
+**Touch / Maus:** Tippe auf die äußeren 20 % links oder rechts zum Blättern oder wische zum Seitenwechsel. Tippe in die Mitte, um **Beenden** ein- oder auszublenden. Beim Start erscheint die Schaltfläche für etwa vier Sekunden. Links, Kontrollkästchen, Callouts und Medien haben Vorrang vor dem Antippen zum Blättern (getestet in Abschnitt 8). Die ‹/›-Schaltflächen an den Rändern blättern ebenfalls. Auf dem Handy läuft Stage Mode im Vollbild. Die dünne Leiste am unteren Rand zeigt den Seitenfortschritt.
 
 **Scrollende Seiten:** Ist eine Seite höher als der Bildschirm, scrollt **Weiter** jeweils ~85 % der Höhe und wechselt erst am ganz Ende die Seite. Auf einem großen Bildschirm passt dieser ganze Abschnitt auf eine Seite — dann geht Weiter zu Recht direkt zur nächsten Folie (Abschnitt 3). Um das Scroll-Verhalten zu sehen, mache das Fenster kürzer oder die Schrift größer (Aa → A+), bis der untere Teil dieser Seite abgeschnitten ist, und drücke dann mehrfach Weiter: Du bewegst dich zuerst auf dieser Seite nach unten und blätterst erst am Ende um.
 
@@ -49,13 +49,13 @@ Text vor der Linie.
 
 Text nach der Linie – hat dich der Modus `hr` auf eine neue Seite gebracht?
 
-Öffne jetzt **Aa → Seitenumbruch** und schalte zwischen Hybrid / H2 / Auto / `---` um. Beobachte, wie sich diese Seite und der lange Navigationsabschnitt neu aufteilen (im H2- und `hr`-Modus bleiben lange Abschnitte auf einer scrollbaren Seite). Schließe Stage Mode und öffne sie erneut: Beim nächsten Öffnen gilt wieder das `breaks: hybrid` aus dieser Notiz.
+Unter **Einstellungen → Stage Mode → Darstellung → Seitenumbruch** kannst du den Standard zwischen Hybrid, H2, Auto und `---` umschalten. Teste ihn mit einer Notiz ohne `breaks` im Frontmatter. In dieser Testnotiz hat `breaks: hybrid` Vorrang. Setze dort vorübergehend `breaks: hr`, wenn du die Trennlinie als Seitenumbruch testen möchtest.
 
 ## 4 · Darstellung (Aa-Menü)
 
 - **A− / A+** ändert die Schriftgröße (Grenzen: 10 px bis 52 px, die Schaltflächen werden an den Grenzen deaktiviert); der Inhalt passt sich der neuen Größe an.
-- Öffne **Schrift und Zeilenabstand**. Wechsle **Schriftart** (Sans, Offen, Serif, Theme = deine Obsidian-Schrift), **Zeilenabstand** (Kompakt / Normal / Luftig) und **Thema** — probiere **Gelb** (das warme Gelb einer Moderationskarte), Hell, Dunkel und Papier. Auch Callouts bleiben in Hell/Dunkel lesbar, egal welche Darstellung der Vault nutzt.
-- Das sind Geräteeinstellungen: Schließe Stage Mode und öffne sie erneut — deine Wahl ist noch da.
+- Wähle im **Aa-Menü** unten links **Gelb**, Hell, Dunkel oder Papier. Auch Callouts bleiben in Hell und Dunkel lesbar, egal welche Darstellung der Vault nutzt.
+- Beende Stage Mode. Wähle unter **Einstellungen → Stage Mode → Darstellung** Schriftart und Zeilenabstand und unter **Zeit und Gliederung** die Position der Uhr. Öffne Stage Mode erneut und prüfe, ob die Einstellungen übernommen wurden. Schriftgröße und Farbschema bleiben auf dem Gerät gespeichert.
 - Verändere die Fenstergröße oder drehe das Gerät (Hoch-/Querformat): Die Seiten teilen sich neu auf, deine Position bleibt erhalten.
 - **Fetter Text erscheint wie mit gelbem Textmarker markiert**, solange „Kernaussagen“ an ist — wie dieser Satz (der Text bleibt fett und in normaler Farbe). Schalte die Option in den Sitzungsoptionen aus und wieder ein, um den Unterschied zu sehen.
 - Auch mit `==…==` markierter Text sieht so aus: ==dieser Satz ist mit dem Textmarker markiert==.
@@ -76,7 +76,7 @@ Kleine Überschriften erscheinen kleiner, Listen und Zitate bleiben lesbar; numm
 
 ## 5 · Gliederung und Vorschauen
 
-Tippe auf die **Seitenzahl** (oben rechts) oder auf die Mitte-Leiste: Die **Gliederung** öffnet sich. Die aktuelle Seite ist markiert, Überschriften werden zu Einträgen, und der letzte Eintrag führt zu **Beenden …**. Springe von hier zur ersten und zur letzten Seite. Halte die Seitenzahl gedrückt. Tippe im Feld **Zu Seite** eine gültige Zahl ein und dann auf **Los**. Bei einer zu großen Zahl muss das Feld geöffnet bleiben.
+Tippe auf die **Seitenzahl** unten rechts, um die **Gliederung** zu öffnen. Die aktuelle Seite ist markiert, Überschriften werden zu Einträgen, und der letzte Eintrag führt zu **Beenden …**. Springe von hier zur ersten und zur letzten Seite. Halte die Seitenzahl gedrückt. Tippe im Feld **Zu Seite** eine gültige Zahl ein und dann auf **Los**. Bei einer zu großen Zahl muss das Feld geöffnet bleiben.
 
 Die Zeile unten in der Mitte zeigt die nächste Seite an („Nächste Zeile“, für diese Notiz per `preview: true` eingeschaltet). Die Vorschau für die nächste Seite ist besonders, weil sie mit einer Bibel-Lesekarte beginnt:
 
@@ -204,9 +204,9 @@ In einem Codeblock wird aus einer Notizbox kein Eingabefeld — sie bleibt sicht
 
 ## 10 · Sperre, Sitzungsoptionen, Wiederaufnahme
 
-Öffne **Aa → Sperren**: Während der Sperre wird die Aa-Schaltfläche zum Schloss (tippe sie oben links zum Entsperren an; sonst enthält das Aa-Menü „Entsperren“). Teste: Das Erscheinungsbild-Menü ist verborgen, Links sind nicht anklickbar (Ausnahme: Fußnoten — die 1 im ersten Absatz springt auch gesperrt zur Definition), das lange Drücken zum Zurücksetzen der Uhr ist blockiert, **Beenden** ist blockiert, bis entsperrt wird — aber Blättern (auch ‹/›), Gliederung, Uhr starten/pausieren und das Schreiben in Notizboxen funktionieren weiter.
+Öffne **Aa → Sperren**. Wenn die Sperre die Darstellung schützt, erscheint unten links das Schloss zum Entsperren. Andernfalls findest du **Entsperren** im Aa-Menü. Prüfe den Schutz für Links, Zurücksetzen der Uhr und Beenden. Blättern (auch ‹/›), Gliederung, Start und Pause der Uhr, Fußnotensprünge sowie Notizboxen bleiben verfügbar.
 
-Probiere die vier Gruppen im **Aa-Menü** aus. Unter **Schrift und Zeilenabstand** änderst du die Lesbarkeit. **Bibel und Regie** steuert die Hervorhebungen, die Lesestellenvorschau und die Vergrößerung. Unter **Uhr und Fortschritt** wechselst du den Uhrmodus und schaltest Abschnittszeit und Fortschritt ein und aus. Unter **Weitere Optionen** findest du Notizboxen, Zusammenhalt, Textvorschau, Kernaussagen und die vier Schutzbereiche. Teste letztere bei aktiver Sperre.
+Probiere die Gruppen im **Aa-Menü** aus. **Bibel und Regie** steuert die Hervorhebungen, die Lesestellenvorschau und die Vergrößerung. Unter **Uhr und Fortschritt** wechselst du den Uhrmodus und schaltest Abschnittszeit und Fortschritt ein und aus. Unter **Weitere Optionen** findest du Notizboxen, Zusammenhalt, Textvorschau, Kernaussagen und die vier Schutzbereiche. Teste letztere bei aktiver Sperre.
 
 **Wiederaufnahme:** Verlasse Stage Mode mitten auf einer Seite bei laufendem Timer und öffne diese Notiz innerhalb von fünf Minuten erneut — du kehrst zur selben Seite zurück und der Timer lief weiter (die Unterbrechung zählt nicht mit). Ein pausierter Timer bleibt stehen. Nach einem Obsidian-Neustart ist der Zustand weg. Umgeschaltete Sitzungs-Optionen bleiben bei der Wiederaufnahme erhalten, solange sich der zugehörige Wert in den Plugin-Einstellungen oder im Frontmatter nicht geändert hat.
 
