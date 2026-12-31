@@ -1168,7 +1168,7 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   background: currentColor;
   transition: height 42ms linear;
 }
-.stage-mode-overlay .sm-wave.is-live { color: #bc3028; }
+.stage-mode-overlay .sm-clock .sm-wave.is-live { color: #bc3028; }
 .stage-mode-overlay[data-paper="Dunkel"] .sm-clock:is(.is-warning,.is-overtime) .sm-wave.is-live { color: #95271e; }
 .stage-mode-overlay[data-paper="Dunkel"] .sm-wave.is-live,
 .stage-mode-overlay[data-paper="Gelb"] .is-warning .sm-wave.is-live { color: #ff887b; }

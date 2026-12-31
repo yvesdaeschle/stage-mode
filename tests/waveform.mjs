@@ -27,6 +27,10 @@ export async function testWaveform(page) {
   const clock=page.locator('.sm-clock');
   await clock.tap();
   await page.waitForSelector('.sm-wave.is-live',{timeout:5000});
+  assert.equal(await page.evaluate(()=>{
+    document.querySelector('.stage-mode-overlay').dataset.paper='Papier';
+    return getComputedStyle(document.querySelector('.sm-wave i')).backgroundColor;
+  }),'rgb(188, 48, 40)');
   const initial=await clock.boundingBox();
   await page.waitForFunction(()=>heights().every(v=>v===3),undefined,{timeout:3000});
   await page.evaluate(()=>{testGain.gain.value=.015});
