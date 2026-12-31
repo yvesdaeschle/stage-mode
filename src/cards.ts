@@ -1,4 +1,4 @@
-import { reference } from './scripture';
+import { preparePassage, reference } from './scripture';
 import { findPassages } from './bibleRef';
 import { setIcon } from 'obsidian';
 import { messages } from './i18n';
@@ -78,11 +78,12 @@ export function setBibleZoom(container: HTMLElement, enabled: boolean) {
 export function cards(group: HTMLElement, prefs: Options) {
   if (prefs.cues) decorate(group, cueHits);
   if (prefs.autoBible) decorate(group, bibleHits);
-  group.querySelectorAll<HTMLElement>('.callout:is([data-callout="bibel"],[data-callout="lesen"])').forEach(el => {
+  group.querySelectorAll<HTMLElement>('.callout:is([data-callout="bibel"],[data-callout="b"],[data-callout="lesen"])').forEach(el => {
     const title = el.querySelector<HTMLElement>(':scope > .callout-title');
     if (!title) return;
     const inner = title.querySelector<HTMLElement>('.callout-title-inner');
     const type = el.dataset.callout!;
+    if (inner) preparePassage(el, inner);
     if (inner && (!inner.textContent?.trim() || inner.textContent.trim().toLowerCase() === type)) {
       const ref = reference(el);
       if (ref) inner.textContent = ref;

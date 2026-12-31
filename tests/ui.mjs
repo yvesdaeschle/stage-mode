@@ -431,6 +431,7 @@ for(const engine of [webkit,chromium]) {
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       const files = {
+        'Hesekiel 9':'###### 5\nFünf\n###### 6\nSechs',
         'Psalm 77':'###### 11\nElf\n###### 12\nZwölf\n###### 13\nDreizehn\n###### 14\nVierzehn',
         'A/1. Mose 49':'###### 33\nEnde',
         'A/1. Mose 50':'###### 1\nAnfang\n###### 2\nWeiter',
@@ -494,6 +495,21 @@ for(const engine of [webkit,chromium]) {
     assert.deepEqual(await page.locator('.sm-zoom .callout-title-inner').allTextContents(),['Judas 3–4','Psalm 77:11, 14']);
     assert.deepEqual(await page.locator('.sm-verse-text').allTextContents(),['Drei\nFortsetzung','Vier','Elf','Vierzehn']);
     assert.equal(await page.locator('.sm-verse-rule').count(),1);
+    await page.evaluate(()=>plugin.close());
+    await page.evaluate(()=>{
+      const short=(type,title,body='')=>`<div class="callout" data-callout="${type}"><div class="callout-title"><span class="callout-title-inner">${title}</span></div>${body?'<div class="callout-content"><p>'+body+'</p></div>':''}</div>`;
+      window.fixture=short('bibel','Hes 9:5-6')+short('b','Hes 9:5, 6')+
+        short('bibel','Bibel','Hes 9:5-6')+short('lesen','Hes 9:5')+
+        short('bibel','Hes 9:5','Mein Text')+short('bibel','Bibel','Siehe Hes 9:5')+
+        card('bibel','Psalm 77#11','Hes 9:5');
+      openStage();
+    });
+    await check();
+    assert.deepEqual(await page.locator('.sm-verse-text').allTextContents(),
+      ['Fünf','Sechs','Fünf','Sechs','Fünf','Sechs','Fünf','Elf']);
+    assert.deepEqual(await page.locator('.sm-bible .callout-title-inner').allTextContents(),
+      ['Hesekiel 9:5–6','Hesekiel 9:5, 6','Hesekiel 9:5–6','Hesekiel 9:5','Hes 9:5','Bibel','Hes 9:5']);
+    assert.deepEqual(await page.locator('.callout-content > p').allTextContents(),['Mein Text','Siehe Hes 9:5']);
     await page.evaluate(()=>plugin.close());
     await page.evaluate(()=>{
       window.fixture='<div style="height:300px"><strong>Einleitung</strong></div>'+card('bibel','Psalm 77#11-14');

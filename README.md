@@ -184,6 +184,19 @@ Alle Callout-Typen bleiben sichtbar. Fettgedruckte Stellen erscheinen als Kernau
 
 ### Bibelstellen im Vortrag
 
+Für den vollständigen Vers aus einer lokalen Kapitelnotiz reicht eine dieser drei Schreibweisen.
+
+```markdown
+> [!bibel] Hes 9:5-6
+
+> [!b] Hes 9:5-6
+
+> [!bibel]
+> Hes 9:5-6
+```
+
+Stage Mode liest die Verse 5 und 6 aus `Hesekiel 9.md`. Für eine grüne Lesekarte funktioniert auch `> [!lesen] Hes 9:5-6`. Die Stelle muss allein im Titel oder als einziger Text unter dem Standardtitel stehen. Eigene Versinhalte und Einbettungen bleiben erhalten. Fehlt die Kapitelnotiz, bleibt die Stellenangabe sichtbar. Die Kurzform ändert die Notiz nicht und erzeugt keinen Obsidian-Link. Für eine Einbettung auch außerhalb des Vortrags verwende weiterhin die ausführliche Form.
+
 ```markdown
 > [!bibel]
 > ![[Psalm 77#11-12, 14]]

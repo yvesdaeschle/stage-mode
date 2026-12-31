@@ -1,5 +1,5 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
-import { findBook } from './bibleRef';
+import { findBook, findPassages } from './bibleRef';
 import { messages } from './i18n';
 
 const singleChapter = /^(?:Obadja|Philemon|[23]\.\s*Johannes|Judas)$/i;
@@ -27,6 +27,32 @@ function parse(target: string) {
   const title = single ? book : book + ' ' + chapter;
   const original = number ? name + ' ' + number : name;
   return {folder, title, original, single, chapter, ranges, label:spec.replace(/-/g,'–').replace(/,/g,', ')};
+}
+
+// A shorthand is either the complete title or the only paragraph under
+// Obsidian's default title. Never consume a link, embed or authored verse text.
+export function preparePassage(card: HTMLElement, title: HTMLElement) {
+  const content = card.querySelector<HTMLElement>(':scope > .callout-content');
+  if (title.children.length || content?.querySelector(':not(p)') || (content?.children.length ?? 0) > 1) return;
+  const label = title.textContent?.trim() ?? '';
+  const body = content?.textContent?.trim() ?? '';
+  const implicit = !label || label.toLowerCase() === card.dataset.callout;
+  if (!implicit && body) return;
+  const text = implicit ? body : label;
+  const prefix = /^(?:lies|read)\s+/i.exec(text)?.[0] ?? '';
+  const citation = text.slice(prefix.length);
+  const hit = findPassages(citation)[0];
+  if (!hit || hit.text !== citation) return;
+  const { book, chapter } = hit.reference;
+  const spec = citation.replace(/^(?:\d+\.?\s*)?[^\d]+/, '')
+    .replace(/^\d+\s*[:,.#]\s*/, '');
+  const target = book.name + (book.chapters === 1 ? '' : ' ' + chapter) + '#' + spec;
+  const ref = parse(target);
+  if (!ref) return;
+  title.textContent = prefix + ref.title + (ref.single ? ' ' : ':') + ref.label;
+  const slot = content ?? card.createDiv('callout-content');
+  slot.empty();
+  slot.dataset.smPassage = target;
 }
 
 function embeds(card: HTMLElement) {
@@ -71,7 +97,9 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
 
   return async (group: HTMLElement) => {
     for (const card of group.querySelectorAll<HTMLElement>('.sm-bible')) {
-      for (const {el,ref} of embeds(card)) {
+      const slot = card.querySelector<HTMLElement>(':scope > .callout-content[data-sm-passage]');
+      const passages = slot ? [{el:slot, ref:parse(slot.dataset.smPassage!)}] : embeds(card);
+      for (const {el,ref} of passages) {
         if (cancelled) return;
         if (!ref) continue;
         // A comma lists discrete verses here, even when a companion treats it as a range.
@@ -128,7 +156,10 @@ export function scriptureLoader(app: App, source: string, owner: Component) {
             }
           }
           // Leave unresolved embeds to Obsidian or Bible Study Companion.
-          if (resolved && !useCompanion()) el.replaceWith(body);
+          if (resolved && !useCompanion()) {
+            if (slot) slot.replaceChildren(body);
+            else el.replaceWith(body);
+          }
         } catch (error) {
           console.warn('Stage Mode: could not load Bible passage', error);
         }
