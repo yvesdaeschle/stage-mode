@@ -1017,6 +1017,26 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .sm-menu .sm-actions button:disabled {opacity:.55;}
 
 .stage-mode-overlay .sm-bible { --callout-icon: lucide-book-open; }
+.stage-mode-overlay .stage-mode-content .sm-bible > .callout-title {
+  font-size: .94em;
+  line-height: 1.35;
+  align-items: center;
+}
+.stage-mode-overlay .stage-mode-content .sm-bible > .callout-title .callout-title-inner {
+  font-size: inherit;
+  line-height: inherit;
+}
+.stage-mode-overlay .sm-bible > .callout-title .callout-icon svg { transform: none; }
+.stage-mode-overlay .stage-mode-content .sm-bible > .callout-content { padding-inline: 0; }
+.stage-mode-overlay .sm-bible .sm-vnum {
+  min-width: 1.3em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .stage-mode-overlay.sm-reading-mode .sm-frame { padding-inline: 14px; }
+  .stage-mode-overlay .stage-mode-content .sm-bible > .callout-title { font-size: .86em; }
+}
 .stage-mode-overlay .callout .callout-title {
   display:flex;
   align-items:baseline;

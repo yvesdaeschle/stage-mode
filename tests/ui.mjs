@@ -510,7 +510,24 @@ for(const engine of [webkit,chromium]) {
     assert.deepEqual(await page.locator('.sm-bible .callout-title-inner').allTextContents(),
       ['Hesekiel 9:5–6','Hesekiel 9:5, 6','Hesekiel 9:5–6','Hesekiel 9:5','Hes 9:5','Bibel','Hes 9:5']);
     assert.deepEqual(await page.locator('.callout-content > p').allTextContents(),['Mein Text','Siehe Hes 9:5']);
+    // A theme may shrink the title and add a second indentation to every verse.
+    const previousViewport = page.viewportSize();
+    const themeRule = await page.addStyleTag({content:'.callout-title{font-size:13px}.callout-content{padding-left:28px}'});
+    await page.setViewportSize({width:375,height:812});
+    await page.locator('.sm-zoom').first().click();
+    const metrics = await page.locator('.sm-reader').evaluate(reader=>{
+      const title=reader.querySelector('.callout-title');
+      const body=reader.querySelector('.callout-content');
+      return {ratio:parseFloat(getComputedStyle(title).fontSize)/parseFloat(getComputedStyle(reader).fontSize),
+        padding:getComputedStyle(body).paddingLeft, width:reader.clientWidth};
+    });
+    assert.ok(metrics.ratio>=0.85 && metrics.ratio<=1);
+    assert.equal(metrics.padding,'0px');
+    assert.ok(metrics.width>=340);
+    await themeRule.evaluate(el=>el.remove());
+    await page.locator('.sm-reader').click();
     await page.evaluate(()=>plugin.close());
+    await page.setViewportSize(previousViewport);
     await page.evaluate(()=>{
       window.fixture='<div style="height:300px"><strong>Einleitung</strong></div>'+card('bibel','Psalm 77#11-14');
       plugin.app.metadataCache.getFileCache=()=>({frontmatter:{breaks:'auto',stage:{view:'Disposition'}}});
