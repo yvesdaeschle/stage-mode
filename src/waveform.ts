@@ -1,6 +1,7 @@
-// One column per 40 ms of microphone history. The analyser window overlaps
-// adjacent samples so that a short consonant between frames is still visible.
-export const columns = 7;
+// One column per 32 ms of microphone history, matching the compact five-bar
+// waveform in a Dynamic Island. The analyser window overlaps adjacent samples
+// so that a short consonant between frames is still visible.
+export const columns = 5;
 
 function speechLevel(samples: Float32Array): number {
   let energy = 0, peak = 0;
@@ -11,12 +12,15 @@ function speechLevel(samples: Float32Array): number {
   // RMS follows speech; a limited peak contribution keeps brief attacks.
   const amplitude = Math.max(Math.sqrt(energy / samples.length), peak * 0.25);
   const db = 20 * Math.log10(amplitude);
-  return Math.max(0, Math.min(1, (db + 55) / 50));
+  // Gate room noise below -46 dB and shape quiet speech with a soft curve so
+  // silence stays a tiny row of dots instead of a large waveform.
+  const level = Math.max(0, Math.min(1, (db + 46) / 36));
+  return level ** 1.15;
 }
 
 export function microphoneMeter(context: AudioContext, stream: MediaStream, bars: HTMLElement[]) {
   const analyser = context.createAnalyser();
-  analyser.fftSize = Math.min(32768, 2 ** Math.ceil(Math.log2(context.sampleRate * 0.06)));
+  analyser.fftSize = Math.min(32768, 2 ** Math.ceil(Math.log2(context.sampleRate * 0.05)));
   const source = context.createMediaStreamSource(stream);
   source.connect(analyser);
   const data = new Float32Array(analyser.fftSize);
@@ -33,7 +37,7 @@ export function microphoneMeter(context: AudioContext, stream: MediaStream, bars
   }
   function draw(now: number) {
     frame = win.requestAnimationFrame(draw);
-    if (now - previous < 40) return;
+    if (now - previous < 32) return;
     if (now - previous > 300) history.fill(0);
     previous = now;
     analyser.getFloatTimeDomainData(data);
@@ -42,9 +46,9 @@ export function microphoneMeter(context: AudioContext, stream: MediaStream, bars
     if (count < 1) return;
     const level = speechLevel(data.subarray(data.length - count));
     history.copyWithin(0, 1);
-    history[history.length - 1] = Math.max(level, history[history.length - 2] * 0.55);
+    history[history.length - 1] = level;
     bars.forEach((bar, i) => {
-      const height = Math.round(3 + 18 * history[i]);
+      const height = Math.round(2 + 14 * history[i]);
       if (heights[i] === height) return;
       heights[i] = height;
       bar.setCssProps({'--sm-level': height + 'px'});

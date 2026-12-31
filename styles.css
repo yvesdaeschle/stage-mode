@@ -1148,31 +1148,31 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .sm-clock .sm-wave[hidden],
 .stage-mode-overlay .sm-menu details button[hidden] { display: none; }
 .stage-mode-overlay button.sm-clock:has(.sm-wave:not([hidden])):has(.sm-section-time:not([hidden])) {
-  grid-template-columns: 16px auto 33px;
+  grid-template-columns: 16px auto 23px;
 }
 .stage-mode-overlay .sm-clock .sm-wave:not([hidden]) {
   display: flex;
-  width: 33px;
+  width: 23px;
   justify-content: center;
   align-items: center;
-  height: 22px;
+  height: 18px;
   gap: 2px;
   color: currentColor;
   grid-row: 1;
   grid-column: 3;
 }
 .stage-mode-overlay .sm-wave i {
-  height: 3px;
+  height: 2px;
   width: 3px;
   border-radius: 3px;
   background: currentColor;
-  transition: height 42ms linear;
+  transition: height 32ms linear;
 }
 .stage-mode-overlay .sm-clock .sm-wave.is-live { color: #bc3028; }
 .stage-mode-overlay[data-paper="Dunkel"] .sm-clock:is(.is-warning,.is-overtime) .sm-wave.is-live { color: #95271e; }
 .stage-mode-overlay[data-paper="Dunkel"] .sm-wave.is-live,
 .stage-mode-overlay[data-paper="Gelb"] .is-warning .sm-wave.is-live { color: #ff887b; }
-.stage-mode-overlay .sm-wave.is-live i { height: var(--sm-level, 3px); }
+.stage-mode-overlay .sm-wave.is-live i { height: var(--sm-level, 2px); }
 .stage-mode-overlay .sm-wave.is-muted i,
 .stage-mode-overlay .sm-wave.is-ready i,
 .stage-mode-overlay .sm-clock .sm-wave span[hidden] { display: none; }
