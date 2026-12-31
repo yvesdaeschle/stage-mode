@@ -1145,13 +1145,15 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
   font-weight: 600;
   padding-inline: 10px 15px;
 }
-.stage-mode-overlay .sm-wave[hidden],
+.stage-mode-overlay .sm-clock .sm-wave[hidden],
 .stage-mode-overlay .sm-menu details button[hidden] { display: none; }
 .stage-mode-overlay button.sm-clock:has(.sm-wave:not([hidden])):has(.sm-section-time:not([hidden])) {
   grid-template-columns: 16px auto 23px;
 }
-.stage-mode-overlay .sm-clock .sm-wave {
+.stage-mode-overlay .sm-clock .sm-wave:not([hidden]) {
   display: flex;
+  width: 23px;
+  justify-content: center;
   align-items: center;
   height: 22px;
   gap: 2px;
@@ -1173,7 +1175,6 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .sm-wave.is-live i:nth-child(odd) { --sm-static: 7px; }
 .stage-mode-overlay .sm-wave.is-live i:nth-child(3) { --sm-static: 20px; }
 .stage-mode-overlay .sm-wave.is-live i { height: var(--sm-level, var(--sm-static, 14px)); }
-.stage-mode-overlay .sm-clock .sm-wave { width: 23px; justify-content: center; }
 .stage-mode-overlay .sm-wave.is-ready i,
 .stage-mode-overlay .sm-clock .sm-wave span[hidden] { display: none; }
 .stage-mode-overlay .sm-clock .sm-wave svg { fill: none; }

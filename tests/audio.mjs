@@ -38,9 +38,26 @@ export async function testAudio(page) {
       stop(){this.state='inactive';this.send(2);this.onstop()}
     };
     await plugin.settings.setControlValue('folder','Talks');
+    const configured = plugin.app.metadataCache.getFileCache;
+    plugin.app.metadataCache.getFileCache=()=>({frontmatter:{stage:{recording:false}}});
     openStage();
+    plugin.app.metadataCache.getFileCache=configured;
   });
   const clock=page.locator('.sm-clock');
+  const mic = clock.locator('.sm-wave svg');
+  const wave = clock.locator('.sm-wave');
+  assert.equal(await wave.isVisible(),false);
+  assert.equal(await mic.isVisible(),false);
+  await clock.tap();
+  await clock.tap();
+  assert.equal(await page.evaluate(()=>requests),0);
+  await page.evaluate(()=>{plugin.close();openStage()});
+  assert.ok(await mic.isVisible());
+  const toggle = page.locator('.sm-menu button').filter({hasText:/^Audioaufnahme$/});
+  await toggle.evaluate(button=>button.click());
+  assert.equal(await wave.isVisible(),false);
+  await toggle.evaluate(button=>button.click());
+  assert.ok(await mic.isVisible());
   assert.equal(await page.evaluate(()=>requests),0);
   await clock.tap();
   await page.waitForSelector('.sm-wave.is-live');
