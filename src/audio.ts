@@ -1,4 +1,5 @@
 import { App, Notice, TFile, normalizePath, requireApiVersion, setIcon } from 'obsidian';
+import { columns, microphoneMeter } from './waveform';
 import { messages } from './i18n';
 import { defaults, type Options } from './options';
 
@@ -83,10 +84,9 @@ class Take {
 export class StageAudio {
   private recorder?: MediaRecorder;
   private context?: AudioContext;
-  private frame = 0;
+  private meter?: ReturnType<typeof microphoneMeter>;
   private pending = false;
   private attempt = 0;
-  private sample?: () => void;
   private closed = false;
   private readonly wave: HTMLElement;
   private readonly bars: HTMLElement[];
@@ -100,7 +100,7 @@ export class StageAudio {
     this.wave = clock.createSpan({ cls: 'sm-wave', attr: { 'aria-hidden': 'true' } });
     this.mic = this.wave.createSpan();
     setIcon(this.mic, 'mic');
-    this.bars = Array.from({length: 5}, () => this.wave.createEl('i'));
+    this.bars = Array.from({length: columns}, () => this.wave.createEl('i'));
     this.save = parent.createEl('button', { cls: 'sm-button sm-save', text: messages().saveAudio });
     this.save.onclick = () => { this.reset(); this.clock.focus(); };
     this.refresh();
@@ -108,37 +108,18 @@ export class StageAudio {
 
   refresh() {
     this.wave.hidden = !this.enabled;
-    this.mic.hidden = !!this.recorder;
+    const muted = this.recorder?.state === 'recording' && this.recorder.stream.getAudioTracks().some(track => track.muted);
+    this.mic.hidden = !!this.recorder && !muted;
+    if (this.wave.classList.contains('is-muted') !== Boolean(muted)) setIcon(this.mic, muted ? 'mic-off' : 'mic');
+    this.wave.classList.toggle('is-muted', !!muted);
     this.wave.classList.toggle('is-ready', !this.recorder);
     this.wave.classList.toggle('is-live', this.recorder?.state === 'recording');
     this.wave.classList.toggle('is-waiting', this.pending);
     if (this.recorder?.state === 'paused') this.parent.append(this.save);
     else this.save.remove();
     this.clock.setAttribute('aria-busy', String(this.pending));
-    if (this.pending) this.clock.setAttribute('aria-description', messages().waiting);
+    if (this.pending || muted) this.clock.setAttribute('aria-description', muted ? messages().micMuted : messages().waiting);
     else this.clock.removeAttribute('aria-description');
-  }
-
-  private meter(stream: MediaStream) {
-    const context = this.context;
-    if (!context || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
-    context.createMediaStreamSource(stream).connect(analyser);
-    const data = new Uint8Array(analyser.fftSize);
-    const levels = [0, 0, 0, 0, 0];
-    const sample = () => {
-      if (this.recorder?.state !== 'recording') return;
-      analyser.getByteTimeDomainData(data);
-      let energy = 0;
-      for (const value of data) energy += ((value - 128) / 128) ** 2;
-      levels.shift();
-      levels.push(Math.min(1, Math.sqrt(energy / data.length) * 9));
-      this.bars.forEach((bar, i) => bar.setCssProps({'--sm-level': String(3 + [6, 12, 17, 12, 6][i] * levels[i]) + 'px'}));
-      this.frame = window.setTimeout(sample, 90);
-    };
-    this.sample = sample;
-    sample();
   }
 
   async start(run: () => void) {
@@ -172,7 +153,17 @@ export class StageAudio {
         recorder.ondataavailable = event => take.push(event.data);
         recorder.onstop = () => { interrupt(); void take.finish(); };
         recorder.onerror = interrupt;
-        for (const track of stream.getAudioTracks()) track.onended = interrupt;
+        for (const track of stream.getAudioTracks()) {
+          track.onended = interrupt;
+          track.onmute = track.onunmute = () => {
+            if (this.recorder !== recorder || recorder.state !== 'recording') return;
+            if (track.muted) {
+              this.meter?.pause();
+              new Notice(messages().micMuted);
+            } else this.meter?.start();
+            this.refresh();
+          };
+        }
         recorder.start(15000);
         this.recorder = recorder;
       }
@@ -187,26 +178,29 @@ export class StageAudio {
       this.refresh();
     }
     run();
-    try { if (this.sample) this.sample(); else this.meter(this.recorder.stream); } catch { /* Static indicator. */ }
+    try {
+      if (this.context) this.meter ??= microphoneMeter(this.context, this.recorder.stream, this.bars);
+      if (!this.wave.classList.contains('is-muted')) this.meter?.start();
+    } catch { /* A missing analyser must not stop the recording. */ }
   }
 
   pause() {
     if (this.recorder?.state !== 'recording') return;
     this.recorder.pause();
     for (const track of this.recorder.stream.getAudioTracks()) track.enabled = false;
-    window.clearTimeout(this.frame);
+    this.meter?.pause();
     this.refresh();
   }
 
   finish() {
     this.attempt++;
     this.pending = false;
-    this.sample = undefined;
+    this.meter?.dispose();
+    this.meter = undefined;
     const recorder = this.recorder;
     this.recorder = undefined;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     recorder?.stream.getTracks().forEach(track => track.stop());
-    window.clearTimeout(this.frame);
     void this.context?.close().catch(() => {});
     this.context = undefined;
     this.refresh();

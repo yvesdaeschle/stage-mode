@@ -1,3 +1,4 @@
+import { testWaveform } from './waveform.mjs';
 import { testAudio } from './audio.mjs';
 import { testPresentation } from './presentation.mjs';
 import { existsSync } from 'node:fs';
@@ -52,7 +53,7 @@ function setup() {
   }
   window.createFragment = () => document.createDocumentFragment();
   DocumentFragment.prototype.createEl=proto.createEl;
-  window.require = () => ({normalizePath:path=>path,requireApiVersion:()=>!window.legacyVault,Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{containerEl=document.createElement('div')},Notice:class{},
+  window.require = () => ({normalizePath:path=>path,requireApiVersion:()=>!window.legacyVault,Component,Plugin,Modal,Platform:window.platform,PluginSettingTab:class{containerEl=document.createElement('div')},Notice:class{constructor(message){window.lastNotice=message}hide(){}},
     getLanguage:()=>window.obsidianLang,
     Scope:class{constructor(){this.callbacks=[]}register(a,b,f){this.callbacks.push(f)}},setIcon:(el,id)=>el.innerHTML='<svg class="lucide-'+id+'" viewBox="0 0 16 16"><path d="M3 2L14 8L3 14Z"/></svg>',
     MarkdownRenderer:{render:(_,__,el)=>{
@@ -1137,6 +1138,7 @@ for(const engine of [webkit,chromium]) {
     await page.evaluate(()=>{plugin.close();window.obsidianLang='de';});
     assert.deepEqual(errors,[]);
     await testPresentation(page,check);
+    await testWaveform(page);
     await testAudio(page);
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'layout, controls, notes, timer and feature manuscript passed');

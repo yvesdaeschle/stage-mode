@@ -372,7 +372,7 @@ Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schli
 
 Unter **Aa → Uhr und Fortschritt → Stoppuhr** kannst du **Audioaufnahme** einschalten. Die Einstellung ist standardmäßig aus. Als Vorgabe für einzelne Notizen dient `stage.recording: true`. Ein Mikrofonsymbol in der Uhr zeigt die Bereitschaft an.
 
-- Tippe auf die Uhr und erlaube bei Bedarf den Mikrofonzugriff. Erst dann starten Uhr und Aufnahme. Die rote Welle zeigt den Pegel an. Bei reduzierter Bewegung bleibt das Symbol statisch.
+- Tippe auf die Uhr und erlaube bei Bedarf den Mikrofonzugriff. Erst dann starten Uhr und Aufnahme. Die sieben roten Balken zeigen den Verlauf des Mikrofonpegels von links nach rechts. Bei Stille oder reduzierter Bewegung bleiben rote Punkte sichtbar. Meldet das Gerät eine Unterbrechung des Mikrofonsignals, erscheint das durchgestrichene Mikrofon.
 - Ein Tipp pausiert beides. Tippe erneut zum Fortsetzen oder auf **Sichern**, um die Aufnahme abzuschließen und die Uhr zurückzusetzen. Auch langes Drücken zum Zurücksetzen und das reguläre Beenden des Vortrags sichern die Aufnahme.
 - Beim Wiederöffnen bleibt die Leseposition erhalten. Im Aufnahmemodus beginnt die Uhr für eine neue Datei wieder am Anfang. Das Mikrofon bleibt bis zum nächsten Start aus.
 
