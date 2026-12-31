@@ -1,3 +1,4 @@
+import { StageAudio } from './audio';
 import { App, Component, Notice, setIcon, TFile } from 'obsidian';
 import { setBibleZoom } from './cards';
 import { messages } from './i18n';
@@ -29,6 +30,8 @@ export class Stage extends Component {
   private controls!: HTMLElement;
   aa!: HTMLButtonElement;
   clock!: HTMLButtonElement;
+  private audio!: StageAudio;
+  private recordingToggle!: HTMLButtonElement;
   counter!: HTMLButtonElement;
   private draftStatus!: HTMLElement;
   locked = false;
@@ -82,7 +85,8 @@ export class Stage extends Component {
       this.prior?.focus?.({ preventScroll: true });
     });
     this.header = this.root.createEl('header');
-    this.clock = button(this.header, '', () => {});
+    const clockGroup = this.header.createDiv('sm-clock-group');
+    this.clock = button(clockGroup, '', () => {});
     this.frame = this.root.createDiv('sm-frame');
     this.prev = button(this.frame, '‹', () => this.manuscript.step(-1));
     this.next = button(this.frame, '›', () => this.manuscript.step(1));
@@ -141,9 +145,14 @@ export class Stage extends Component {
     this.prev.createSpan({ cls: 'sm-sr-only', text: t.prevPage });
     this.next.createSpan({ cls: 'sm-sr-only', text: t.nextPage });
     this.clock.classList.add('sm-clock');
-    this.watch = timer(this, this.clock, duration, this.manuscript.resume?.timer,
+    // A previous recording ends on exit. Never reopen the microphone on resume.
+    const savedTimer = this.prefs.recording && this.prefs.clock === 'timer' ? undefined : this.manuscript.resume?.timer;
+    this.watch = timer(this, this.clock, duration, savedTimer,
       () => this.locked && this.prefs.reset, () => this.prefs.sectionTime && this.prefs.clock === 'timer',
       this.prefs.warning, this.prefs.clock);
+    this.audio = new StageAudio(this.app, this.file, this.prefs, this.clock, clockGroup, () => this.watch.reset());
+    this.watch.bindAudio(this.audio);
+    this.register(() => this.audio.dispose());
     if (this.prefs.awake) keepAwake(this, this.doc);
     const exit = button(this.zen, '', () => this.requestExit());
     const exitIcon = exit.createSpan({ attr: { 'aria-hidden': 'true' } });
@@ -210,7 +219,7 @@ export class Stage extends Component {
     for (const key of keys) {
       if (key === 'lock' || key === 'awake') continue;
       const details = ['autoBible', 'bibleZoom', 'biblePreview', 'cues'].includes(key) ? scripture :
-        ['clock', 'progress', 'sectionTime'].includes(key) ? time : more;
+        ['clock', 'recording', 'progress', 'sectionTime'].includes(key) ? time : more;
       if (key === 'clock') {
         const row = details.createDiv('sm-clock-row');
         const label = row.createSpan({cls:'sm-clock-label', text:switchLabel('clock')[0]});
@@ -221,6 +230,11 @@ export class Stage extends Component {
         const sync = () => modes.forEach(([mode, item]) => item.setAttribute('aria-pressed', String(this.prefs.clock === mode)));
         const modes = (['timer', 'time', 'off'] as ClockMode[]).map(mode => {
           const item = button(group, labels[mode], () => {
+            if (mode !== this.prefs.clock && this.audio.busy) {
+              new Notice(t.finishFirst);
+              return;
+            }
+            if (mode === 'timer' && this.prefs.clock !== mode && this.prefs.recording) this.watch.stop();
             this.prefs.clock = mode;
             sync();
             this.applyClock();
@@ -231,14 +245,19 @@ export class Stage extends Component {
         continue;
       }
       const item = button(details, switchLabel(key)[0], () => {
+        if (key === 'recording' && (this.audio.busy || this.watch.read().running)) {
+          new Notice(t.finishFirst);
+          return;
+        }
         this.prefs[key] = !this.prefs[key];
+        if (key === 'recording') this.audio.refresh();
         item.setAttribute('aria-pressed', String(this.prefs[key]));
         if (key === 'appearance' || key === 'reset' || key === 'exit') {
           if (this.locked && this.prefs.appearance) this.panel();
           this.lock(this.locked);
         }
         if (['appearance','links','reset','exit'].includes(key)) return;
-        if (key === 'sectionTime') { this.watch.refresh(); return; }
+        if (key === 'sectionTime' || key === 'recording') { this.watch.refresh(); return; }
         if (key === 'progress') { this.progress.hidden = !this.prefs.progress; return; }
         if (key === 'bibleZoom') {
           if (this.manuscript.content) setBibleZoom(this.manuscript.content, this.prefs.bibleZoom);
@@ -247,6 +266,10 @@ export class Stage extends Component {
         if (['autoBible','cues','notes'].includes(key)) void this.manuscript.render();
         else this.manuscript.layout();
       });
+      if (key === 'recording') {
+        this.recordingToggle = item;
+        item.hidden = this.prefs.clock !== 'timer';
+      }
       item.dataset.on = t.on;
       item.dataset.off = t.off;
       item.setAttribute('aria-pressed', String(this.prefs[key]));
@@ -254,6 +277,8 @@ export class Stage extends Component {
   }
 
   applyClock() {
+    this.recordingToggle.hidden = this.prefs.clock !== 'timer';
+    this.audio.refresh();
     this.watch.setMode(this.prefs.clock);
     this.clock.hidden = this.prefs.clock === 'off';
     // No title attribute: its hover hint is the same tooltip class of problem as

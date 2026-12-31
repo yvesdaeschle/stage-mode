@@ -20,6 +20,7 @@ export const keys = [
   'preview',
   'progress',
   'clock',
+  'recording',
   'sectionTime',
   'highlight',
   'awake',
@@ -32,7 +33,7 @@ export const keys = [
 
 export type SwitchKey = typeof keys[number];
 export type ToggleKey = Exclude<SwitchKey, 'clock'>;
-export type Options = Record<ToggleKey, boolean> & { clock: ClockMode; warning: number };
+export type Options = Record<ToggleKey, boolean> & { clock: ClockMode; warning: number; folder: string; embed: boolean; quality: 'speech' | 'high' };
 
 export function switchLabel(key: SwitchKey): [string, string] {
   const t = messages();
@@ -45,6 +46,7 @@ export function switchLabel(key: SwitchKey): [string, string] {
     case 'smart': return [t.swSmartName, t.swSmartDesc];
     case 'preview': return [t.swPreviewName, t.swPreviewDesc];
     case 'progress': return [t.swProgressName, t.swProgressDesc];
+    case 'recording': return [t.recording, t.recordingDesc];
     case 'sectionTime': return [t.swSectionTimeName, t.swSectionTimeDesc];
     case 'clock': return [t.swClockName, t.swClockDesc];
     case 'highlight': return [t.swHighlightName, t.swHighlightDesc];
@@ -69,6 +71,10 @@ export const defaults: Options = {
   autoBible: false,
   progress: true,
   clock: 'timer',
+  recording: false,
+  folder: 'Stage Mode/Aufnahmen',
+  embed: false,
+  quality: 'speech',
   sectionTime: false,
   highlight: true,
   links: true,
@@ -97,6 +103,9 @@ export function options(
   if (typeof warning === 'number' && Number.isFinite(warning) && warning >= 0) {
     result.warning = warning;
   }
+  if (typeof saved?.folder === 'string') result.folder = saved.folder;
+  if (typeof saved?.embed === 'boolean') result.embed = saved.embed;
+  if (saved?.quality === 'high' || saved?.quality === 'speech') result.quality = saved.quality;
   return result;
 }
 
@@ -114,7 +123,7 @@ export class StageSettings extends PluginSettingTab {
 
   override getControlValue(key: string): unknown {
     if (isDeviceSetting(key)) return preferences(this.settingsWindow)[key];
-    if (key === 'warning') return this.prefs.warning;
+    if (key === 'warning' || key === 'folder' || key === 'quality' || key === 'embed') return this.prefs[key];
     if ((keys as readonly string[]).includes(key)) return this.prefs[key as SwitchKey];
     return undefined;
   }
@@ -124,24 +133,27 @@ export class StageSettings extends PluginSettingTab {
       setDevicePreference(this.settingsWindow, key, value);
       return;
     }
-    if (key === 'clock') {
+    if (key === 'folder' && typeof value === 'string') this.prefs.folder = value;
+    else if (key === 'quality' && (value === 'speech' || value === 'high')) this.prefs.quality = value;
+    else if (key === 'embed' && typeof value === 'boolean') this.prefs.embed = value;
+    else if (key === 'clock') {
       if (typeof value === 'string' && (clockModes as readonly string[]).includes(value)) {
         this.prefs.clock = value as ClockMode;
         await this.save();
       }
       return;
     }
-    if (key === 'warning') {
+    else if (key === 'warning') {
       if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
         this.prefs.warning = value;
         await this.save();
       }
       return;
     }
-    if ((keys as readonly string[]).includes(key) && typeof value === 'boolean') {
+    else if ((keys as readonly string[]).includes(key) && typeof value === 'boolean') {
       this.prefs[key as ToggleKey] = value;
-      await this.save();
-    }
+    } else return;
+    await this.save();
   }
 
   override getSettingDefinitions(): SettingDefinitionItem[] {
@@ -206,6 +218,18 @@ export class StageSettings extends PluginSettingTab {
               },
             },
           },
+        ],
+      },
+      {
+        type: 'group',
+        id: 'audio',
+        heading: t.recording,
+        items: [
+          toggle('recording'),
+          { name: t.folder, control: { type: 'text', key: 'folder', defaultValue: defaults.folder } },
+          { name: t.embed, control: { type: 'toggle', key: 'embed', defaultValue: false } },
+          { name: t.quality, control: { type: 'dropdown', key: 'quality', defaultValue: 'speech',
+            options: { speech: t.speech, high: t.high } } },
         ],
       },
       {
@@ -289,6 +313,15 @@ export class StageSettings extends PluginSettingTab {
         await this.save();
       });
     });
+    heading(t.recording);
+    toggles('recording');
+    new Setting(this.containerEl).setName(t.folder).addText(input =>
+      input.setValue(this.prefs.folder).onChange(value => this.setControlValue('folder', value)));
+    new Setting(this.containerEl).setName(t.embed).addToggle(toggle =>
+      toggle.setValue(this.prefs.embed).onChange(value => this.setControlValue('embed', value)));
+    new Setting(this.containerEl).setName(t.quality).addDropdown(dropdown =>
+      dropdown.addOptions({ speech: t.speech, high: t.high }).setValue(this.prefs.quality)
+        .onChange(value => this.setControlValue('quality', value)));
     heading(t.groupScripture);
     toggles('autoBible', 'bibleZoom', 'biblePreview', 'cues');
     heading(t.groupNotes);

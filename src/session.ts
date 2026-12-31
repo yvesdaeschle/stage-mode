@@ -1,3 +1,4 @@
+import type { StageAudio } from './audio';
 import { Component, setIcon } from 'obsidian';
 import { messages } from './i18n';
 import type { ClockMode } from './options';
@@ -18,6 +19,7 @@ export function timedSection(key: string, heading: string): TimedSection | undef
 }
 
 export function timer(component: Component, pill: HTMLElement, initialSeconds: number, saved: TimerState | undefined, locked: () => boolean, showSection: () => boolean, warning: number, initialMode: ClockMode = 'timer') {
+  let audio: StageAudio | undefined;
   const win = pill.ownerDocument.defaultView ?? window;
   const total = initialSeconds;
   let mode: ClockMode = initialMode;
@@ -37,6 +39,7 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
   let entered = elapsed;
   const used = (ms: number) => current ? (spent.get(current.key) ?? 0) + Math.max(0, ms - entered) : 0;
   function resetTimer(run = false) {
+    audio?.finish();
     entered = elapsed = 0;
     spent.clear();
     started = run ? Date.now() : 0;
@@ -102,7 +105,7 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
     }
     const display = format(time);
     if (digits.textContent !== display) digits.textContent = display;
-    const label = display + (started ? t.clockPause : t.clockStart)
+    const label = (audio?.enabled ? t.recording + ' · ' : '') + display + (started ? t.clockPause : t.clockStart)
       + (section.hidden ? '' : ' · ' + section.textContent) + (locked() ? '' : t.clockResetHint);
     if (labelSpan.textContent !== label) labelSpan.textContent = label;
   }
@@ -139,6 +142,13 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
       reset = false;
       return;
     }
+    if (audio?.enabled) {
+      if (!started) {
+        void audio.start(() => { started = Date.now(); paint(); });
+        return;
+      }
+      audio.pause();
+    }
     elapsed = elapsedMs();
     started = started ? 0 : Date.now();
     paint();
@@ -146,6 +156,7 @@ export function timer(component: Component, pill: HTMLElement, initialSeconds: n
   paint();
   component.register(() => win.clearTimeout(nextTick));
   return {
+    bindAudio: (controller: StageAudio) => { audio = controller; paint(); },
     read: (): TimerState => {
       const ms = elapsedMs();
       const snapshot = new Map(spent);

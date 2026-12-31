@@ -34,6 +34,10 @@ export default class StageMode extends Plugin {
       const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
       const local: unknown = frontmatter?.stage;
       const config = options(isRecord(local) ? local : null, prefs);
+      // Storage and manuscript writes are vault preferences, never note directives.
+      config.folder = prefs.folder;
+      config.embed = prefs.embed;
+      config.quality = prefs.quality;
       // Retain session overrides only while the underlying setting stays unchanged.
       const prior = saved?.state;
       const session = { ...config };

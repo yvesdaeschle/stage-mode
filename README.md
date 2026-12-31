@@ -39,7 +39,7 @@
   <sub>Auf Basis der Beispielnotiz <a href="examples/stage-mode-demo.md"><code>stage-mode-demo.md</code></a> · Einzelansichten: <a href="assets/screenshots/stage-mode-desktop.png">Desktop (Papier)</a> · <a href="assets/screenshots/stage-mode-yellow.png">Mobil (Gelb)</a></sub>
 </p>
 
-Die Notiz bleibt beim Vortrag unverändert; nur Eingaben in [Notizboxen](#notizboxen) werden gezielt zurückgeschrieben.
+Stage Mode schreibt nur Eingaben in [Notizboxen](#notizboxen) und auf Wunsch einen Link zur [Audioaufnahme](#audioaufnahme) in die Notiz.
 
 ### Vier Farbschemata — für jedes Licht
 
@@ -133,7 +133,7 @@ Unter **Einstellungen → Stage Mode** legst du die Standardwerte für deinen Va
 | Plugin-Einstellungen → Zeit und Gliederung | Position der Uhr (links, mittig oder rechts) und Vorwarnung |
 | Direkt im Aa-Menü | Schriftgröße, Thema (Papier, Gelb, Hell, Dunkel) und Sperre |
 | Bibel und Regie | Leseansicht, Vorschau der nächsten Lesestelle, automatische Erkennung und Regiehinweise |
-| Uhr und Fortschritt | Stoppuhr, Uhrzeit oder Aus, Restzeit pro Abschnitt und Fortschrittsbalken |
+| Uhr und Fortschritt | Stoppuhr, Uhrzeit oder Aus, optionale Audioaufnahme, Restzeit pro Abschnitt und Fortschrittsbalken |
 | Weitere Optionen | Notizboxen, zusammenhängende Karten, nächste Zeile, Kernaussagen und die vier Schutzbereiche der Sperre |
 
 Schrift, Farbschema, Zeilenabstand, Standard-Seitenumbruch und Position der Uhr speichert Stage Mode auf dem jeweiligen Gerät.
@@ -282,6 +282,7 @@ stage:
 | --- | --- | --- |
 | `clock` | `timer` | Uhr: `timer` (Stoppuhr), `time` (aktuelle Uhrzeit) oder `off` (aus). `true`/`false` gelten weiterhin als `timer`/`off`. |
 | `warning` | `120` | Vorwarnzeit in Sekunden; `0` schaltet sie ab. Gültig sind Zahlen ab `0`. |
+| `recording` | `false` | Audio mit der Stoppuhr oder dem Countdown aufnehmen |
 | `sectionTime` | `false` | Restzeit für Abschnitte mit einer Zeitangabe am Ende der `##`-Überschrift |
 | `progress` | `true` | Fortschrittsbalken am unteren Rand. |
 | `preview` | `false` | Vorschau **Nächste Zeile** am unteren Rand. |
@@ -354,6 +355,18 @@ Mit `<!-- page -->` erzwingst du in jedem Modus einen Seitenwechsel. In Codeblö
 
 Bei einem gültigen `breaks`-Wert gilt eine Änderung im Menü nur bis zum Schließen. Beim nächsten Öffnen gilt wieder der Wert aus der Notiz; der Gerätestandard bleibt erhalten.
 
+### Audioaufnahme
+
+Unter **Aa → Uhr und Fortschritt → Stoppuhr** kannst du **Audioaufnahme** einschalten. Die Einstellung ist standardmäßig aus. Als Vorgabe für einzelne Notizen dient `stage.recording: true`. Ein Mikrofonsymbol in der Uhr zeigt die Bereitschaft an.
+
+- Tippe auf die Uhr und erlaube bei Bedarf den Mikrofonzugriff. Erst dann starten Uhr und Aufnahme. Die rote Welle zeigt den Pegel an. Bei reduzierter Bewegung bleibt das Symbol statisch.
+- Ein Tipp pausiert beides. Tippe erneut zum Fortsetzen oder auf **Sichern**, um die Aufnahme abzuschließen und die Uhr zurückzusetzen. Auch langes Drücken zum Zurücksetzen und das reguläre Beenden des Vortrags sichern die Aufnahme.
+- Beim Wiederöffnen bleibt die Leseposition erhalten. Im Aufnahmemodus beginnt die Uhr für eine neue Datei wieder am Anfang. Das Mikrofon bleibt bis zum nächsten Start aus.
+
+Unter **Einstellungen → Stage Mode → Audioaufnahme** wählst du den Standard, den Ordner im Vault, die Qualität (Sprache oder Hoch) und die optionale Einbettung am Ende der Notiz. Standardmäßig liegt die Datei unter `Stage Mode/Aufnahmen/Notizname – JJJJ-MM-TT HH-MM-SS.m4a`. Je nach Gerät verwendet Stage Mode M4A, WebM oder Ogg. Über **Öffnen** in der Speichermeldung gelangst du zur Datei. Die Synchronisation des Vaults kann auch Audiodateien übertragen.
+
+Teste vor dem ersten Vortrag eine kurze Aufnahme und halte Obsidian im Vordergrund. Bei gesperrtem Bildschirm oder App-Wechsel kann das Gerät die Aufnahme unterbrechen. Stage Mode schreibt Audiodaten stückweise, wenn die Vault-Schnittstelle das unterstützt. In älteren Obsidian-Versionen bleibt die Aufnahme bis zum Sichern im Arbeitsspeicher. Ein erzwungenes Schließen kann zu Datenverlust führen.
+
 ### Timer und Wiederaufnahme
 
 **Restzeit pro Abschnitt** ist standardmäßig aus. Aktiviere sie unter **Aa → Uhr und Fortschritt**, in den Plugin-Einstellungen oder mit `stage.sectionTime` im Frontmatter. Schreibe die Dauer ans Ende einer Überschrift, etwa `## Einstieg (2 Min.)` oder `## Anwendung (2,5 Minuten)`. Im Modus **Stoppuhr** erscheint unter der Gesamtzeit ein zweiter Wert. Ohne Dauerangabe entfällt diese Zeile.
@@ -364,7 +377,7 @@ Die Abschnittszeit läuft mit der Hauptuhr. Sie pausiert beim Wechsel in einen a
 - Ohne `duration` zählt die Stoppuhr aufwärts. Mit `duration: 0` zählt sie ebenfalls aufwärts. Positive Werte (auch gebrochen wie `2.5`) geben die Vortragsdauer in Minuten an.
 - Standardmäßig warnt der Countdown bei zwei Minuten Restzeit. Auf dem gelben Hintergrund erscheint die Warnung in dunklem Orange. Ab null wird die Uhr rot und zeigt die überzogene Zeit mit Minuszeichen an. Denselben Warnwert (Sekunden, `0` = aus) stellst du in den Plugin-Einstellungen unter **Warnung vor Ablauf** für alle Notizen ein; er gilt ab dem nächsten Öffnen.
 - Halte die Uhr **0,8 Sekunden** gedrückt, um sie zu stoppen und auf den Ausgangswert zurückzusetzen.
-- Öffnest du dieselbe Notiz innerhalb von **fünf Minuten** erneut in Stage Mode, kehrst du zur letzten Leseposition zurück. Eine laufende Uhr läuft weiter, eine pausierte bleibt stehen; die Unterbrechung zählt nicht mit. Sitzungsoptionen bleiben erhalten, solange der jeweilige Wert in Vault-Einstellungen und Notiz unverändert ist; änderst du einen Wert, gilt der neue.
+- Öffnest du dieselbe Notiz innerhalb von **fünf Minuten** erneut in Stage Mode, kehrst du zur letzten Leseposition zurück. Ohne Audioaufnahme läuft eine gestartete Uhr weiter, eine pausierte bleibt stehen; die Unterbrechung zählt nicht mit. Sitzungsoptionen bleiben erhalten, solange der jeweilige Wert in Vault-Einstellungen und Notiz unverändert ist; änderst du einen Wert, gilt der neue.
 - Position und Timer bleiben nur im Arbeitsspeicher. Ein Neustart von Obsidian oder das Neuladen des Plugins löscht sie.
 
 ## Installation und Entwicklung

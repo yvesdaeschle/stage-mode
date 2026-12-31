@@ -1112,3 +1112,52 @@ body.is-mac:not(.is-mobile):not(.is-fullscreen) .stage-mode-overlay > header {
 .stage-mode-overlay .sm-verse-text > p:first-child { margin-top:0; }
 .stage-mode-overlay .sm-vnum { color:var(--sm-accent); font:bold .75em/1.8 var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); }
 .stage-mode-overlay .sm-verses + br { display:none; }
+
+.stage-mode-overlay .sm-clock-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 32px;
+}
+.stage-mode-overlay .sm-clock-group:has(.sm-save:not([hidden])) { background: var(--sm-surface); }
+.stage-mode-overlay button.sm-save {
+  min-height: 44px;
+  color: var(--sm-green);
+  font-weight: 600;
+  padding-inline: 10px 15px;
+}
+.stage-mode-overlay .sm-wave[hidden],
+.stage-mode-overlay .sm-menu details button[hidden] { display: none; }
+.stage-mode-overlay button.sm-clock:has(.sm-wave:not([hidden])):has(.sm-section-time:not([hidden])) {
+  grid-template-columns: 16px auto 23px;
+}
+.stage-mode-overlay .sm-clock .sm-wave {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  gap: 2px;
+  color: currentColor;
+  grid-row: 1;
+  grid-column: 3;
+}
+.stage-mode-overlay .sm-wave i {
+  height: 3px;
+  width: 3px;
+  border-radius: 3px;
+  background: currentColor;
+  transition: height 90ms linear;
+}
+.stage-mode-overlay .sm-wave.is-live { color: #bc3028; }
+.stage-mode-overlay[data-paper="Dunkel"] .sm-clock:is(.is-warning,.is-overtime) .sm-wave.is-live { color: #95271e; }
+.stage-mode-overlay[data-paper="Dunkel"] .sm-wave.is-live,
+.stage-mode-overlay[data-paper="Gelb"] .is-warning .sm-wave.is-live { color: #ff887b; }
+.stage-mode-overlay .sm-wave.is-live i:nth-child(odd) { --sm-static: 7px; }
+.stage-mode-overlay .sm-wave.is-live i:nth-child(3) { --sm-static: 20px; }
+.stage-mode-overlay .sm-wave.is-live i { height: var(--sm-level, var(--sm-static, 14px)); }
+.stage-mode-overlay .sm-clock .sm-wave { width: 23px; justify-content: center; }
+.stage-mode-overlay .sm-wave.is-ready i,
+.stage-mode-overlay .sm-clock .sm-wave span[hidden] { display: none; }
+.stage-mode-overlay .sm-clock .sm-wave svg { fill: none; }
+.stage-mode-overlay .sm-wave.is-waiting { opacity: .6; }
+@media (prefers-reduced-motion: reduce) {
+  .stage-mode-overlay .sm-wave i { transition: none; }
+}
