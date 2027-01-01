@@ -25,7 +25,7 @@ class Take {
   private writing = Promise.resolve();
   private failed = false;
   private readonly name: string;
-  constructor(private app: App, private note: TFile, private prefs: Options) {
+  constructor(private app: App, private note: TFile, private prefs: Options, private mimeType: string) {
     this.name = note.basename.replace(/[\\/:*?"<>|#^[\]]/g, '-') + ' – ' + timestamp(new Date());
   }
 
@@ -48,7 +48,7 @@ class Take {
     const data = await new Blob(this.queue).arrayBuffer();
     if (this.file && requireApiVersion('1.12.3')) await vault.appendBinary(this.file, data);
     else {
-      const mime = this.queue[0].type;
+      const mime = this.queue[0].type || this.mimeType;
       const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
       const folder = normalizePath(this.prefs.folder.trim() || defaults.folder);
       if (folder.split('/').some(part => part.startsWith('.'))) throw Error('Invalid folder');
@@ -144,7 +144,7 @@ export class StageAudio {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         if (this.closed || attempt !== this.attempt) { stream.getTracks().forEach(track => track.stop()); return; }
         const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: this.prefs.quality === 'high' ? 128000 : 64000 });
-        const take = new Take(this.app, this.note, this.prefs);
+        const take = new Take(this.app, this.note, this.prefs, recorder.mimeType || mimeType);
         const interrupt = () => {
           if (this.recorder !== recorder) return;
           new Notice(messages().interrupted);

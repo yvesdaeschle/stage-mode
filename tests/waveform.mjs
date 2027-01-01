@@ -1,4 +1,23 @@
 import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+
+const bundle=await build({entryPoints:['src/waveform.ts'],bundle:true,format:'esm',write:false});
+const {readEnvelope,columns}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+assert.equal(columns,5);
+for(const rate of [44100,48000,96000]){
+  const width=Math.round(rate*.032);
+  const input=new Float32Array(width*6).fill(.003);
+  const levels=new Uint8Array(columns);
+  const tail=Math.floor(width/3);
+  const elapsed=width*5+tail;
+  // Quiet room, a single transient, and an unfinished slice on the right.
+  input[input.length-tail-2*width-1]=1;
+  input[input.length-1]=1;
+  readEnvelope(input,width,elapsed,levels);
+  assert.deepEqual([...levels],[2,2,15,2,2]);
+  readEnvelope(input,width,width+tail,levels);
+  assert.deepEqual([...levels],[2,2,2,2,2]);
+}
 
 // A real Web Audio stream, routed only to MediaRecorder, never to the speakers.
 export async function testWaveform(page) {
@@ -27,10 +46,26 @@ export async function testWaveform(page) {
   const clock=page.locator('.sm-clock');
   await clock.tap();
   await page.waitForSelector('.sm-wave.is-live',{timeout:5000});
-  assert.equal(await page.evaluate(()=>{
-    document.querySelector('.stage-mode-overlay').dataset.paper='Papier';
-    return getComputedStyle(document.querySelector('.sm-wave i')).backgroundColor;
-  }),'rgb(188, 48, 40)');
+  const colors=await page.evaluate(()=>{
+    const overlay=document.querySelector('.stage-mode-overlay');
+    const clock=overlay.querySelector('.sm-clock');
+    const original=overlay.dataset.paper;
+    const values=['Papier','Hell','Gelb','Dunkel'].map(paper=>{
+      overlay.dataset.paper=paper;
+      return ['normal','is-warning','is-overtime'].map(state=>{
+        clock.classList.toggle('is-warning',state==='is-warning');
+        clock.classList.toggle('is-overtime',state==='is-overtime');
+        return getComputedStyle(clock.querySelector('.sm-wave i')).backgroundColor;
+      });
+    });
+    clock.classList.remove('is-warning','is-overtime');
+    overlay.dataset.paper=original;
+    return values;
+  });
+  const red='rgb(188, 48, 40)',light='rgb(255, 136, 123)',dark='rgb(149, 39, 30)';
+  assert.deepEqual(colors,[[red,red,red],[red,red,red],[red,light,red],[light,dark,dark]]);
+  assert.equal(await page.locator('.sm-wave i').count(),5);
+  assert.equal((await page.locator('.sm-wave').boundingBox()).width,23);
   const initial=await clock.boundingBox();
   await page.waitForFunction(()=>heights().every(v=>v===2),undefined,{timeout:3000});
   await page.evaluate(()=>{testGain.gain.value=.015});

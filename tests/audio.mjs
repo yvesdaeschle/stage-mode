@@ -33,7 +33,7 @@ export async function testAudio(page) {
     window.MediaRecorder=class {
       static isTypeSupported(type){return type==='audio/mp4'}
       constructor(stream,options){this.stream=stream;window.bitrate=options.audioBitsPerSecond}
-      send(byte){this.ondataavailable({data:new Blob([new Uint8Array([byte])],{type:'audio/mp4'})})}
+      send(byte){this.ondataavailable({data:new Blob([new Uint8Array([byte])],{type:byte===1?'':'audio/mp4'})})}
       start(){this.state='recording';this.send(1)}
       pause(){this.state='paused'}
       resume(){this.state='recording'}

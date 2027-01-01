@@ -1,6 +1,5 @@
-// One column per 32 ms of microphone history, matching the compact five-bar
-// waveform in a Dynamic Island. The analyser window overlaps adjacent samples
-// so that a short consonant between frames is still visible.
+// Five adjacent 32 ms slices, timed by the audio clock rather than the display.
+const columnSeconds = 0.032;
 export const columns = 5;
 
 function speechLevel(samples: Float32Array): number {
@@ -18,37 +17,46 @@ function speechLevel(samples: Float32Array): number {
   return level ** 1.15;
 }
 
+// Read complete slices only. A late screen refresh can catch up several
+// columns without duplicating a peak or retaining audio from before resume.
+export function readEnvelope(data: Float32Array, width: number, elapsed: number, heights: Uint8Array) {
+  const end = data.length - elapsed % width;
+  const first = end - heights.length * width;
+  for (let i = 0; i < heights.length; i++) {
+    const start = first + i * width;
+    const level = start < data.length - elapsed ? 0 : speechLevel(data.subarray(start, start + width));
+    heights[i] = Math.round(2 + 14 * level);
+  }
+}
+
 export function microphoneMeter(context: AudioContext, stream: MediaStream, bars: HTMLElement[]) {
   const analyser = context.createAnalyser();
-  analyser.fftSize = Math.min(32768, 2 ** Math.ceil(Math.log2(context.sampleRate * 0.05)));
+  // Reserve one extra slice for the unfinished right edge.
+  const width = Math.min(Math.floor(32768 / (columns + 1)), Math.round(context.sampleRate * columnSeconds));
+  analyser.fftSize = 2 ** Math.ceil(Math.log2(width * (columns + 1)));
   const source = context.createMediaStreamSource(stream);
   source.connect(analyser);
   const data = new Float32Array(analyser.fftSize);
-  const history = new Float32Array(bars.length);
+  const envelope = new Uint8Array(bars.length);
   const win = bars[0].ownerDocument.defaultView ?? window;
   const reduced = win.matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0, previous = 0, started = 0, active = false;
   const heights = new Uint8Array(bars.length);
 
   function clear() {
-    history.fill(0);
     heights.fill(0);
     for (const bar of bars) bar.style.removeProperty('--sm-level');
   }
-  function draw(now: number) {
+  function draw() {
     frame = win.requestAnimationFrame(draw);
-    if (now - previous < 32) return;
-    if (now - previous > 300) history.fill(0);
-    previous = now;
+    const elapsed = Math.round((context.currentTime - started) * context.sampleRate);
+    const completed = Math.floor(elapsed / width);
+    if (completed <= previous) return;
+    previous = completed;
     analyser.getFloatTimeDomainData(data);
-    // Ignore samples that predate a resume.
-    const count = Math.min(data.length, Math.floor((now - started) * context.sampleRate / 1000));
-    if (count < 1) return;
-    const level = speechLevel(data.subarray(data.length - count));
-    history.copyWithin(0, 1);
-    history[history.length - 1] = level;
+    readEnvelope(data, width, elapsed, envelope);
     bars.forEach((bar, i) => {
-      const height = Math.round(2 + 14 * history[i]);
+      const height = envelope[i];
       if (heights[i] === height) return;
       heights[i] = height;
       bar.setCssProps({'--sm-level': height + 'px'});
@@ -58,7 +66,8 @@ export function microphoneMeter(context: AudioContext, stream: MediaStream, bars
     win.cancelAnimationFrame(frame);
     clear();
     if (active && !reduced.matches && context.state === 'running') {
-      previous = started = win.performance.now();
+      previous = 0;
+      started = context.currentTime;
       frame = win.requestAnimationFrame(draw);
     }
   }
