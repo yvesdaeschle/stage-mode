@@ -23,6 +23,7 @@ for(const rate of [44100,48000,96000]){
 export async function testWaveform(page) {
   await page.setViewportSize({width:375,height:720});
   await page.evaluate(()=>{
+    window.lastNotice=null;
     const file={path:'Meter.md',basename:'Meter'};
     window.fixture='<h2>Test (1 Min.)</h2><p>Audio</p>';
     plugin.app.workspace.getActiveViewOfType=()=>({file,containerEl:document.body,editor:{getValue:()=> '## Test (1 Min.)\n\nAudio'}});
@@ -44,7 +45,21 @@ export async function testWaveform(page) {
     openStage();
   });
   const clock=page.locator('.sm-clock');
+  // Playwright's Linux WebKit may ship without a native recorder.
+  // Keep native capture mandatory everywhere else.
+  const linuxWebKit=process.platform==='linux' && page.context().browser().browserType().name()==='webkit';
+  const unavailable=linuxWebKit && await page.evaluate(()=>typeof MediaRecorder==='undefined');
   await clock.tap();
+  if(unavailable){
+    assert.match(await page.evaluate(()=>window.lastNotice),/^Aufnahme nicht möglich/);
+    assert.equal(await clock.getAttribute('aria-busy'),'false');
+    assert.equal(await clock.locator('.sm-wave.is-ready').isVisible(),true);
+    assert.equal(await page.locator('.sm-save').isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.testContext),undefined);
+    await page.evaluate(()=>plugin.close());
+    console.log('Linux WebKit without MediaRecorder: recording unavailable state passed');
+    return;
+  }
   try {
     await page.waitForSelector('.sm-wave.is-live',{timeout:5000});
   } catch (error) {
