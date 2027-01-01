@@ -53,6 +53,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
+      - name: Start virtual audio output for WebKit
+        run: bash .github/scripts/start-test-audio.sh
       - run: npm run verify
       - name: Check tag matches manifest version
         if: github.ref_type == 'tag'

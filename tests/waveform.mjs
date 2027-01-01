@@ -45,7 +45,20 @@ export async function testWaveform(page) {
   });
   const clock=page.locator('.sm-clock');
   await clock.tap();
-  await page.waitForSelector('.sm-wave.is-live',{timeout:5000});
+  try {
+    await page.waitForSelector('.sm-wave.is-live',{timeout:5000});
+  } catch (error) {
+    console.error('Waveform startup failed',await page.evaluate(()=>({
+      audio: window.testContext?.state,
+      audioTime: window.testContext?.currentTime,
+      recorder: typeof window.MediaRecorder,
+      formats: ['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus']
+        .filter(type=>window.MediaRecorder?.isTypeSupported(type)),
+      notice: window.lastNotice?.textContent ?? window.lastNotice,
+      wave: document.querySelector('.sm-wave')?.className,
+    })));
+    throw error;
+  }
   const colors=await page.evaluate(()=>{
     const overlay=document.querySelector('.stage-mode-overlay');
     const clock=overlay.querySelector('.sm-clock');
